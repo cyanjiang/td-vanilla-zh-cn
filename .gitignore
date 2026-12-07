@@ -1,6 +1,7 @@
 # 调试截图与中间产物
 *.png
 *.jpg
+!docs/screenshots/*.png
 *.bmp
 *.ppm
 *.rgb
