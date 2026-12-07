@@ -4,7 +4,7 @@
 
 本项目是《命令与征服：泰伯利亚之日》（Command & Conquer: Tiberian Dawn，C\&C95，Westwood Studios 1995）的**简体中文运行时汉化**。
 
-它针对 Steam 版《命令与征服》附带的 `vanillatd.exe`——这是 EA 用开源项目 Vanilla-Conquer 的代码重建、行为对齐 1995 年原版的可执行文件——在**不改盘上任何游戏文件**的前提下，把整个游戏界面变成中文：主菜单、任务列表、简报、选项、按钮、侧边栏、任务选择地图的简介，以及战役结算的统计面板。
+它注入的是 `vanillatd.exe`——开源项目 [Vanilla-Conquer](https://github.com/TheAssemblyArmada/Vanilla-Conquer) 构建的《泰伯利亚之日》可执行文件。Vanilla-Conquer 是社区基于 EA 公开的初代 C\&C 源码做的可移植重建，目标是忠实于 1995 年原版的体验，同时修 bug、改兼容性，可直接替换原版 exe 放进游戏目录使用。启动器在**不改盘上任何游戏文件**的前提下，把整个游戏界面变成中文：主菜单、任务列表、简报、选项、按钮、侧边栏、任务选择地图的简介，以及战役结算的统计面板。
 
 > 本项目不含任何游戏数据。你需要自己在 Steam 上安装《Command & Conquer》。
 
@@ -43,7 +43,7 @@
 | 游戏中单位/建筑名称    | 依赖游戏原有文本路径，随界面一并汉化         |
 | RA / TS 内容    | 已彻底清除，本项目只针对 TD            |
 
-已验证的环境：Steam 版 `vanillatd.exe`（profile ts=`0x6afd74be`、img=`0x19a000`），Windows 11。
+已验证的环境：Vanilla-Conquer 的 `vanillatd.exe` 搭配 Steam 版《命令与征服》游戏数据（profile ts=`0x6afd74be`、img=`0x19a000`），Windows 11。
 
 ## 与其他汉化方案的区别
 
@@ -57,7 +57,8 @@
 
 你需要：
 
-- Steam 上安装的《Command & Conquer》（含 `vanillatd.exe`、`SDL2.dll`、`OpenAL32.dll`）；
+- Steam 上安装的《Command & Conquer》游戏数据；
+- Vanilla-Conquer 的 `vanillatd.exe`，以及 Windows 下配套的 `SDL2.dll`、`OpenAL32.dll`，放进游戏目录；
 - 本项目的 `td_launcher.exe` 和 `assets/zh-cn/` 目录。
 
 然后：
@@ -82,7 +83,7 @@
 
 - **字幕等长替换**：部分地图字幕在游戏里是定长缓冲区，译文长度受原文字节数限制。已经按这个限制调整过措辞（例如"正在分离战区"），新增翻译时需要留意。
 - **字体授权**：仓库里的 CKF 字库由 SimHei / SimSun 字形生成。微软字体不能再分发；如果要公开发布构建包，请换成有可再分发授权的字体（如 SIL OFL 字体）重新生成 CKF。
-- **不同 exe 版本**：内置 profile 针对 Steam 版。自行编译的 `vanillatd.exe` 会走签名扫描；若游戏版本差异过大导致签名失配，地图字幕真修会自动关闭，其余汉化仍可用。
+- **不同 exe 版本**：内置 profile 针对已验证的 Vanilla-Conquer 构建。用其他编译器或不同版本源码自行编译的 `vanillatd.exe` 会走签名扫描；若二进制差异过大导致签名失配，地图字幕真修会自动关闭，其余汉化仍可用。
 - **读档路径**：多次读档后的字幕与结算状态已修复，但自动化脚本无法精确复现所有读档时序，最终以真人按原路径复核为准。
 
 ## 从源码构建
