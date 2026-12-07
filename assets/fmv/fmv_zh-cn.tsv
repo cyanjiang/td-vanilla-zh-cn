@@ -1,0 +1,875 @@
+movie	start_frame	end_frame	speaker	english	chinese
+akira	178	223		No, no, no!	
+akira	223	253		Go first, dude.	
+akira	312	342		Now, now, now!	
+akira	357	387		No, no, no!	
+akira	624	654		We've dominated! Hold!	
+bkground	45	57		- Thank you.	
+bkground	57	69		- Thank you.	
+bkground	89	134		has one goal eliminate multinational	
+bkground	134	169		terrorism in an effort to preserve freedom.	
+bkground	357	401		Brotherhood of Nod, an ancient and secret society.	
+bkground	401	446		maintain strong ties with most global terrorists.	
+bkground	535	580		By this man, known only as Cain, nods long-	
+bkground	580	624		goals are unknown. However,	
+bkground	624	669		Recent activities include expansionary behavior.	
+bkground	669	713		your interdistant franchise nations by volume inventory	
+bkground	713	758		investment in global trade markets and aggressive manipulation.	
+bkground	758	788		of international mass media.	
+bkground	1025	1070		These efforts are suspected to be funded by	
+bkground	1070	1114		not access to fast tiberium deposits.	
+bkground	1204	1248		continues to confound the scientific community.	
+bkground	1248	1293		up ground minerals and soil nutrients like a sponge.	
+bkground	1427	1471		The end result of this unique leaching process.	
+bkground	1471	1516		creates the formation of Tiberium crystals.	
+bkground	1516	1560		rich in precious metals and available for collection.	
+bkground	1560	1590		with a minimum of mining expense.	
+burdet1	0	45		Warthorn Bialystock	
+burdet1	45	78		It's a happy farming town for peace-loving peasants.	
+burdet1	89	133		slaughterhouse. You have one more casualty in the inside.	
+burdet1	134	166		saying GDI assault against mankind.	
+burdet1	178	223		another in a series of villages wiped off the earth by the global defense	
+burdet1	223	267		initiative and its misguided leader, General Mark Shepherd.	
+burdet1	267	310		And what crime did Bialystok commit to warrants in the	
+burdet1	312	327		at carnage.	
+burdet1	327	356		Sources indicate that GDI terrorists were	
+burdet1	357	401		convinced that the simple hamlet was involved in the manufacturing	
+burdet1	401	422		and shipping of Tiberium.	
+burdet1	422	446		When will this madness end?	
+burdet1	446	490		Only one General Shephard in his vision of one world order	
+burdet1	490	559		has stopped. This is Greg Burdette, be out.	
+burdet1	713	756		Excellent. Now, do it again in French and German.	
+burdet1	758	802		I want 300 copies made and sent to every TV station.	
+burdet1	802	847		We have the satellite for another 10 minutes.	
+burdet1	847	892		Is that camera still there?	
+burdet1	892	907		Still running.	
+burdet2	0	30		And the death pole so far?	
+burdet2	45	60		God only knows.	
+burdet2	89	134		This is Greg Burdette standing in front of what GD	
+burdet2	134	179		anti-gay terrorists have left for the St. Olaf ski orphanage.	
+cc2tease	1025	1055		I'm a mechanical man	
+cc2tease	1115	1145		I am a mechanical man	
+cc2tease	1159	1174		mechanical game.	
+gdi1	0	45		Are you picking the	
+gdi1	45	88		up good I know you	
+gdi1	89	119		We need more deep background, but we're up against it.	
+gdi1	134	177		Non-forces have fortified this beach headed ex-	
+gdi1	178	223		16Y42. Intelligence is still coming in.	
+gdi1	223	249		so we can't tell you a lot.	
+gdi1	249	267		We found a chink in their armor.	
+gdi1	267	312		Commander Carter can...	
+gdi1	312	355		and sneak you and some backup forces on shore right here.	
+gdi1	357	401		You may get some artillery support from his gunboats, but this is mostly	
+gdi1	401	416		Grun work.	
+gdi1	416	431		Permission is simple.	
+gdi1	431	446		Knock out the	
+gdi1	446	490		eliminate all non-troops and	
+gdi1	490	520		and establish a beachhead by building your base.	
+gdi1	520	535		Good luck.	
+gdi10	0	45		Commander, you've been hustled. The UN wasn't engaged.	
+gdi10	45	89		against me. Not all of them at least.	
+gdi10	89	134		We had to play that little game to lull Kane into a false sense of security.	
+gdi10	134	178		I've unlocked some new UN funding.	
+gdi10	178	208		It should help take care of this madman for good.	
+gdi10	223	253		Morelli, we got some new toys for you.	
+gdi10	312	348		the classified briefings about Orca and here she is.	
+gdi10	357	401		I need you and Morelli to take a couple of these babies up and...	
+gdi10	401	425		and put them through the mill.	
+gdi10	425	446		Concentrate on a radius of 50 miles.	
+gdi10	446	491		miles around Trieste, Sylvania, and see what you can scout up.	
+gdi11	0	45		Commander, the stakes have risen.	
+gdi11	45	87		One of our operatives, codenamed Delphi,	
+gdi11	89	134		stopped transmitting just as he was about to reveal the location of	
+gdi11	134	178		Caine's Research Center. He's experimenting with	
+gdi11	178	222		the Tiberium, injecting the stuff	
+gdi11	223	253		the human guinea pigs.	
+gdi11	267	312		also has routes and times of the top secret convoy	
+gdi11	312	355		taken to Bosnia.	
+gdi11	357	401		Once you've landed on this beach and fought	
+gdi11	401	434		Watch your way through non-security.	
+gdi11	434	446		Find Delphi.	
+gdi11	446	487		and Kane hasn't killed him.	
+gdi11	490	530		information over and out.	
+gdi12	0	45		Sorry to interrupt your briefing, Commander, but we need your help now.	
+gdi12	45	89		came discovered we were hiding Mobius	
+gdi12	89	121		throwing everything at us but the kitchen sink.	
+gdi12	134	177		It's up to you to mobilize	
+gdi12	178	223		Strike Force. Acquire Mobius and Ronda Voss.	
+gdi12	223	267		with the rescue choppers. Mobius may be crazy but...	
+gdi12	267	303		he holds the key to this Tiberium riddle.	
+gdi12	303	311		Good luck.	
+gdi13	0	30		This is what it's all about.	
+gdi13	45	78		Caine in his biochemical research laboratory.	
+gdi13	89	119		Fight your way to the lab and level it.	
+gdi13	134	178		forms us at Kane's on site.	
+gdi13	178	208		is imperative.	
+gdi13	208	223		This ought to happen.	
+gdi13	267	312		The boys at R&D have completed preliminary testing on the...	
+gdi13	312	357		the ion cannon, the next generation of strategic...	
+gdi13	357	401		armaments. Its geosynchronous orbit gives it a target	
+gdi13	401	431		divergence factor of 8 to 1.	
+gdi13	431	446		It's an awesome weapon.	
+gdi13	446	480		The most powerful in our arsenal.	
+gdi13	490	535		You fought long and hard, Commander, and it's all come down to this.	
+gdi13	535	565		We're with you.	
+gdi13	565	580		Good luck.	
+gdi13	580	592		Good luck.	
+gdi14	0	45		I owe you an apology, Commander. I got it wrong.	
+gdi14	45	89		Kane ducked out of the lab when he lost her satellite phone.	
+gdi14	89	134		He's slippery, but his days are numbered.	
+gdi14	178	223		His troops are squeezing through the	
+gdi14	223	267		this ravine right here, apparently in an attempt to regroup	
+gdi14	267	299		with Prime HQ.	
+gdi14	299	309		If you're quick enough...	
+gdi14	312	357		You can pick off the entire nod column as they roll through.	
+gdi14	357	401		Well, our field strategy is plot the location of that main field.	
+gdi14	401	446		base. It's fish in a barrel time.	
+gdi15	0	45		We found him.	
+gdi15	75	89		Cane's Templar.	
+gdi15	89	112		and base of operations.	
+gdi15	223	267		field operatives covert transmission came to us live just five	
+gdi15	267	302		minutes ago so there's no doubt that	
+gdi15	357	387		himself with his own cracked militia.	
+gdi15	401	446		Getting to him won't be easy.	
+gdi15	535	580		Ironic, isn't it?	
+gdi15	580	624		Cain's planet is temple just outside of Saria.	
+gdi15	624	669		evil. If that sounds familiar it's because	
+gdi15	669	713		because that's where another madman started World War I.	
+gdi15	713	758		Here we are, trying to stop this madness.	
+gdi15	758	788		from doing it again.	
+gdi15	802	832		No matter there is to be no quarter given.	
+gdi15	847	877		in dealing with Cain and his zealots.	
+gdi15	892	922		Wipe his temple off the face of the earth.	
+gdi15	936	966		Destroy the bastard.	
+gdi15	1025	1070		Or prepare to die trying.	
+gdi2	0	30		Good job with the beach head, Commander.	
+gdi2	45	84		Time to bring you up to speed on nods so you know what you're dealing with.	
+gdi2	89	134		This is Kane.	
+gdi2	134	179		The self-appointed leader of the Brotherhood of Nod	
+gdi2	255	275		- Stand by, I'll link us up.	
+gdi2	294	309		- Condition critical.	
+gdi2	312	342		No one out had this beach bottled up?	
+gdi2	342	357		They're protecting us.	
+gdi2	357	400		a big Tiberium refinery that intelligence somehow missed.	
+gdi2	401	446		We need backup now.	
+gdi2	446	490		Not troops are pouring out of their base, strangling our...	
+gdi2	490	535		We've got to knock out that refinery, eliminate all	
+gdi2	535	576		all nine forces before we lose our position.	
+gdi2	580	610		We don't know how long we can hold out.	
+gdi3	0	44		I know I promised more deep background on Canaan not	
+gdi3	45	75		but there'll be time for that later.	
+gdi3	89	120		you hit the ground fighting. Nice job.	
+gdi3	134	149		Now we need that again.	
+gdi3	178	223		Somewhere in this section is a not base.	
+gdi3	223	253		is protected against air strikes by	
+gdi3	253	267		Nod Sandler.	
+gdi3	267	312		Knock them out so Colonel Morelli can provide	
+gdi3	312	356		air support. That should make it easier for you to take	
+gdi3	357	372		out the base.	
+gdi3	372	400		I'll be	
+gdi3	401	441		of the loop for a couple of days doing Civi time at the UN.	
+gdi3	446	476		Don't let me down.	
+gdi4a	0	45		Delta Sierra Echo to Commander, approach	
+gdi4a	45	89		next objective. Welcome!	
+gdi4a	89	133		to the lovely town of Bialystock, the island's	
+gdi4a	134	151		site, huh?	
+gdi4a	151	178		A ham SOS from here said not	
+gdi4a	178	223		forces were en route. I haven't reached Shepard so I can't confirm.	
+gdi4a	223	267		but I'm 99% sure Shep would want you to take the Ali stock	
+gdi4a	267	312		before Nod does. Backup's on the way but I can't	
+gdi4a	312	357		say when it'll get there. You're on point.	
+gdi4a	357	387		Give them hell.	
+gdi4b	0	43		Delta Sierra Echo to Commander	
+gdi4b	45	80		approaching our next objectives.	
+gdi4b	80	89		We're just--	
+gdi4b	89	127		crossing the Polaris border and we've got a problem.	
+gdi4b	134	178		Nod ambushed one of our convoys and made off with a good supply.	
+gdi4b	178	210		by Evactivated Pellet Rods.	
+gdi4b	210	223		Sounds harmless, right?	
+gdi4b	223	267		Well, those rods are step one in slapping together.	
+gdi4b	267	311		a nuclear device, we gotta get him back.	
+gdi4b	312	357		Sheppard's still offline, so we're acting without confirmation.	
+gdi4b	357	399		but I'm betting that this is too important to wait.	
+gdi4b	401	446		Take a small force into the naughty camp and get those rods back before	
+gdi4b	446	476		before their birds can pick them up.	
+gdi4b	476	490		The rods are packed and trained.	
+gdi4b	490	535		Transport crates. I doubt nods had time to transfer them, but...	
+gdi4b	535	577		Who knows? Keep your eyes open.	
+gdi4b	580	610		Give 'em hell.	
+gdi5	1382	1427		Nod forces severely damaged	
+gdi5	1427	1457		GDI base in your area.	
+gdi5	1471	1515		weapons and manpower. Find GDI Base	
+gdi5	1516	1546		and return it to operational status.	
+gdi6	0	34		Mander, Carter here.	
+gdi6	45	89		It's absolutely essential.	
+gdi6	89	134		so that you get this infantry commando across the area.	
+gdi6	134	178		Making sure to avoid all	
+gdi6	178	223		Just enough time to plow.	
+gdi6	223	253		Get the hell back out.	
+gdi6	267	312		Don't bother with anything else.	
+gdi7	0	45		Commander, was there confusion with that last directive?	
+gdi7	45	89		We wanted you to take everything out but not still.	
+gdi7	89	133		We can supply you with full force now, but it's	
+gdi7	134	164		imperative that this mission be completed.	
+gdi7	178	223		out nod presence using all available forces.	
+gdi7	223	267		Oh, and FYI.	
+gdi7	267	312		Institute maximum care when transporting capture.	
+gdi7	312	357		It seems to display negative effects on some	
+gdi7	357	399		individuals. Out.	
+gdi8a	134	179		Defense condition field briefing.	
+gdi8a	223	267		GDI equipment.	
+gdi8a	267	312		and area 18 is in urgent need of repair.	
+gdi8a	401	443		This mission is of great tactical importance.	
+gdi8a	535	565		still threatens Salzburg.	
+gdi8a	624	667		GDI needs to establish	
+gdi8a	669	709		headquarters for rapid GDI deployment.	
+gdi8a	802	847		Your mission. Repair is over.	
+gdi8a	847	892		many ground weapons, armored vehicles, and buildings.	
+gdi8a	892	904		that's possible.	
+gdi8b	134	179		Defense condition field briefing.	
+gdi8b	223	267		serious threat to some	
+gdi8b	267	305		population in area 24.	
+gdi8b	357	401		Just within.	
+gdi8b	401	431		the Brazilian-Broxlovian border.	
+gdi8b	490	535		This mission is of great	
+gdi8b	535	565		tactical importance.	
+gdi8b	624	669		Civilians sick or dying from Tiberian	
+gdi8b	669	684		I am poisoning.	
+gdi8b	758	802		Dr. Mobius, setting up	
+gdi8b	802	853		research hospital site.	
+gdi8b	892	936		Your mission.	
+gdi8b	936	981		Protect Mobius, his staff, and civilian partners.	
+gdi8b	981	1011		population at all costs.	
+gdi9	0	45		Welcome to the world of the world of the world.	
+gdi9	45	89		the big time commander.	
+gdi9	89	132		arrived until Canis sicked his media ninjas on	
+gdi9	134	147		at least once.	
+gdi9	178	223		I'm pinching him for Shepherds since no one's really sure where he is right now.	
+gdi9	223	253		The wrong time to take a vacation.	
+gdi9	267	309		down about 60% manpower from the tea poison.	
+gdi9	312	355		Now here's your	
+gdi9	385	397		you got the high very	
+gdi9	401	443		river running through here about six knots, okay?	
+gdi9	446	490		And here and here you got	
+gdi9	490	505		non-bunkers.	
+gdi9	535	550		Here's what I need for me pal.	
+gdi9	580	624		Take out the bunkers so I can get my convoy through at 0200.	
+gdi9	624	669		You might create a little gorilla diversion.	
+gdi9	669	713		along the way just in case some of the Notties don't get	
+gdi9	713	758		the message.	
+gdi9	758	784		I'll get into range of the power base.	
+gdi9	802	847		Then all you have to do is sit back and watch the fire.	
+gdi9	847	890		fireworks as my team shows them what kick ass is really	
+gdi9	936	949		Later out.	
+gdiend1	52	89		officials have confirmed.	
+gdiend1	89	134		that Global Defense Initiative assault troops.	
+gdiend1	134	178		successfully attacked and destroyed the other	
+gdiend1	178	223		alleged Sarajevo headquarters of the Brotherhood.	
+gdiend1	223	265		of nod. This ends a three-day seed.	
+gdiend1	267	312		which saw GDI and nod forces	
+gdiend1	312	357		engaged in mortal combat.	
+gdiend1	357	401		Eyewitnesses and survivors report that...	
+gdiend1	401	445		although evenly matched, the GDI for	
+gdiend1	446	490		forces employed superior tactics and strategy.	
+gdiend1	490	535		strategy, outmaneuvering Nod in what was turned	
+gdiend1	535	565		an epic battle.	
+gdiend1	580	622		from a written statement issued earlier today,	
+gdiend1	624	669		UN Secretary of Defense Dr. Charles Oliver.	
+gdiend1	669	713		Betty, praise the men and women of the U.S.	
+gdiend1	713	758		when funded GDI, calling them.	
+gdiend1	758	802		quote, "Tireless defenders of freedom."	
+gdiend1	802	847		freedom and heroes to history."	
+gdiend1	847	892		although refusing to disclose specific.	
+gdiend1	892	936		Dr. Olivetti confirmed reports.	
+gdiend1	936	981		that heavy casualties were sustained by the US.	
+gdiend1	981	996		both sides.	
+gdiend1	996	1025		Cane, the same	
+gdiend1	1025	1067		single-named charismatic nod leader,	
+gdiend1	1070	1115		self-proclaimed prophet is among those	
+gdiend1	1115	1159		missing and assumed dead.	
+gdiend1	1159	1204		Discovery and destruction of the Nod Command Center.	
+gdiend1	1204	1248		ends more than three years of continuing.	
+gdiend1	1248	1278		escalating violence.	
+gdiend1	1278	1293		Sparked by that	
+gdiend1	1293	1337		organizations, international terrorist activities.	
+gdiend1	1337	1382		World reaction has been mixed.	
+gdiend1	1382	1426		Love it, Prime Minister.	
+gdiend2	45	84		United Nations spokesman have confirmed	
+gdiend2	89	134		that massive destruction to the alleged Sarajevo.	
+gdiend2	134	178		headquarters of the World Terrorist Organ	
+gdiend2	178	222		organization known as the Brotherhood of	
+gdiend2	223	267		not, was the direct result of an ordinary	
+gdiend2	267	312		orbiting satellite weapon described by a thin	
+gdiend2	312	342		as an ion cannon.	
+gdiend2	357	398		Construction of the site ended a three-day siege.	
+gdiend2	401	445		which saw GDI and Nod forces in	
+gdiend2	446	476		engaged in mortal combat.	
+gdiend2	490	535		Eyewitnesses and survivors report that the scrimmage	
+gdiend2	535	580		continued for weeks. Had it not been a long time, the	
+gdiend2	580	624		been for the awesome offensive power of the	
+gdiend2	624	658		satellite-based air-to-land cannon.	
+gdiend2	669	713		Quoting from a prepared statement issued earlier today	
+gdiend2	713	757		today, UN Secretary of Defense	
+gdiend2	758	802		Dr. Charles Olivetti confirmed that heavy	
+gdiend2	802	847		casualties were sustained by not forces.	
+gdiend2	847	891		However, the use of the	
+gdiend2	892	936		Star Wars technology cut GD	
+gdiend2	936	975		and civilian losses to quote	
+gdiend2	981	1025		"technically acceptable levels," unquote.	
+gdiend2	1025	1070		contradicting earlier UN citizens.	
+gdiend2	1070	1115		Security Council denials, Dr. Olivetti, can you hear me?	
+gdiend2	1115	1158		confirmed that the ion cannon has in fact	
+gdiend2	1159	1204		been under development for several years.	
+gdiend2	1204	1247		Discovery and destruction of the non-	
+gdiend2	1248	1293		command center ends more than three years	
+gdiend2	1293	1337		of continued escalating violence sparked	
+gdiend2	1337	1382		by that organization's international territory.	
+gdifina	401	446		We've taken seriously. The temple's been blown away.	
+gdifina	446	490		all the hell we need to get out of here before	
+gdifina	490	535		Sir, Copside has suffered significant damage.	
+gdifina	535	565		Structural integrity has been compromised.	
+gdifina	580	624		And GDI will have access to this command center approximately.	
+gdifina	624	639		Only 20 minutes.	
+gdifinb	401	446		We've taken serious. The temple's been blown away.	
+gdifinb	446	476		We need to get out of here before...	
+gdifinb	490	530		Sir, Copsided suffered significant damage.	
+gdifinb	535	565		Structural integrity has been compromised.	
+gdifinb	580	624		The GDI will have access to this command center in approximately	
+gdifinb	624	639		Only 20 minutes.	
+generic	0	45		I've been receiving strange reports of odd evidence.	
+generic	45	89		animal behavior. I want you to take some of your troops	
+generic	89	104		and report your findings.	
+intro2	0	45		The Grain Trade Center	维也纳谷物贸易中心遭袭。
+intro2	45	89		in Vienna was the 17th urban bombing in 4	这是四周内第17起被归咎于
+intro2	89	122		weeks blamed on Nod terrorists.	NOD恐怖分子的城市爆炸案。
+intro2	134	178		The National Security Commission remains.	国家安全委员会今晚仍
+intro2	178	222		in closed session tonight following not terrorist actions in	就一系列恐怖袭击举行闭门会议。
+intro2	223	268		At least your mother did it.	至少有一方声称对此负责。
+intro2	357	402		Hosh, unforgivingness, loneliness.	仇恨、冷酷与孤独。
+intro2	446	490		New type of video.	新一类型的影像资料。
+intro2	490	535		Barium harvesting methods instituted by the Brotherhood of...	兄弟会推行的泰伯利亚采集方式，
+intro2	535	580		and not increase profitability by 49 percent.	使其利润增长了49%。
+intro2	758	802		Tiberium holdings now account for almost half.	泰伯利亚储量已占全球已知供应的近一半，
+intro2	802	847		of the world's known supply, giving the quasi-time.	令这个准军事组织在伦敦黄金交易所
+intro2	847	892		terrorist group, incredible leverage in the London Gold Exchange.	拥有惊人的影响力。
+intro2	892	922		On the domestic side...	国内方面……
+intro2	1115	1158		Cover of Tiberium ignored reporters at Hong Kong	在中国香港举行的第二届世界泰伯利亚
+intro2	1159	1204		Second World Tiberium Economic Impact Summit.	经济影响峰会上，记者转而关注其他议题。
+intro2	1204	1248		This is expected to refute charges from the scientific community that type	这有望反驳科学界此前的指控。
+intro2	1248	1293		I don't know.	我认为并非如此。
+intro2	1293	1308		alone allows for.	仅凭这一点还不足以定论。
+intro2	1471	1515		As the DDI forces take off in another	随着GDI部队再次发起攻势，
+intro2	1516	1561		another not assault, the free world holds its breath.	自由世界屏息以待。
+intro2	1605	1650		This is Greg Burdett, WWN, somewhere in the...	这里是WWN记者格雷格·伯德特，
+intro2	1650	1686		the training.	报道地点不便透露。
+intro2	1872	1887		Defense Matrix.	防御矩阵。
+kanepre	45	75		Here you see Tiberium.	你们眼前看到的，是泰伯利亚。
+kanepre	89	119		Some say it is the root of all that we fight for.	有人说，它是一切战斗的根源。
+kanepre	134	164		the wise man will judge for himself.	但明智的人会自己判断。
+kanepre	178	223		Tiberium is named after the Tiberian.	泰伯利亚得名于意大利的台伯河。
+kanepre	223	258		River in Italy where it was first discovered.	它最早在那里被发现。
+kanepre	267	312		discovered by the Brotherhood that is and I named it after Tiberius	是兄弟会发现了它，我以提比略·
+kanepre	312	342		Darius Drusus Caesar.	德鲁苏斯·凯撒之名命名。
+kanepre	401	446		There are now more than	如今，地球上已有超过
+kanepre	446	490		than 200 areas of the Earth affected by typing.	两百处地区受到泰伯利亚沉积影响。
+kanepre	490	535		Tiberium deposits. Tiberium appears to be spreading.	泰伯利亚似乎正在扩散。
+kanepre	535	572		spreading by means of conveyance unknown.	其传播方式尚不明确。
+kanepre	580	610		Unknown to them, perhaps.	至少，对他们而言如此。
+kanepre	669	712		Dr. Mobius, tell our viewers	莫比乌斯博士，请告诉观众
+kanepre	713	755		Just what Tiberium really is.	泰伯利亚究竟是什么。
+kanepre	758	798		molecularly it's a non-carbon	从分子结构看，它是非碳基元素，
+kanepre	802	847		based element that appears to have...	却似乎具有某种特殊能量。
+kanepre	847	862		a saloon attack.	一种独特的能量结构。
+kanepre	892	936		a reversible energy that has a tendency	一种可逆能量，能够破坏
+kanepre	936	981		and see the disrupt carbon-based molecular structure.	碳基分子的结构，
+kanepre	981	1011		within consequent in...	进而引发连锁反应。
+kanepre	1025	1070		and equal positrons opening on the first.	它会在第一、第二和第九电子层
+kanepre	1070	1115		second and ninth quad rings whoa	释放出等量的正电子。
+kanepre	1115	1145		Is that good or bad?	这算是好事还是坏事？
+kanepre	1159	1204		Let me put it this way Eddie the possible	这么说吧，埃迪，泰伯利亚的
+kanepre	1204	1249		of Tiberium are lost.	可能性是无限的。
+kanepre	1275	1290		I suppose that's correct.	我想这没错。
+kanepre	1293	1337		By limitless use.	它的用途无边无际。
+kanepre	1337	1381		We now know that not only does Tiberium leak	我们现在知道，泰伯利亚不仅从土壤中
+kanepre	1382	1427		elements from the soil, but it appears to also leach by the soil.	沥滤出矿物，还似乎
+kanepre	1427	1457		nutrients from all plant life.	吸走所有植物生命所需的养分。
+kanepre	1471	1516		with Tiberium is extremely toxic and often fatal.	接触泰伯利亚极易中毒，往往致命。
+kanepre	1516	1546		No. Exposure should be avoided.	没错，必须避免接触。
+kanepre	1560	1605		is true. Deploy your troops accordingly.	事实如此。据此部署你的部队。
+nod1	45	89		So, you're the new addition.	
+nod1	89	116		into the Brotherhood.	
+nod1	134	173		I'm Seth. Just Seth.	
+nod1	178	223		From God to Cain to Seth.	
+nod1	223	267		I am his right hand, and I have a task for you.	
+nod1	267	302		Thank you.	
+nod1	302	312		This is Nikumba.	
+nod1	312	351		and he is causing the brotherhood much grief.	
+nod1	357	401		his views do not coincide with ours, and that makes	
+nod1	401	435		and dangerous. Silence him.	
+nod10a	0	45		GDI and the brother	
+nod10a	45	89		who view the benefits and the threats of Tiberium.	
+nod10a	89	134		differently. They see a scientific	
+nod10a	134	158		anomaly, like curiosity.	
+nod10a	178	208		I see the future.	
+nod10a	223	267		And their stubborn ignorance, they continue to try and forestall this feud.	
+nod10a	267	312		Somewhere in this...	
+nod10a	312	357		This region is a top secret GDI research lab.	
+nod10a	357	400		headed by Dr. Wong Hu-chan, a	
+nod10a	401	439		Sadly, misled all the brilliant scientists.	
+nod10a	446	490		I suspect he is leading a research team in the process of...	
+nod10a	490	520		developing a devastating new ion weapon.	
+nod10a	535	569		It is imperative that you locate this lab	
+nod10a	580	624		and terminate the good doctor before research is completed.	
+nod10a	624	669		Once you locate the base, one of your snipes...	
+nod10a	669	699		The sniper should finish the job.	
+nod10a	699	729		Go quickly.	
+nod10b	45	89		GDI and the Brotherhood view the benefits and	
+nod10b	89	134		threat of Tiberium differently.	
+nod10b	134	171		a scientific anomaly, a curiosity.	
+nod10b	178	223		I see the future.	
+nod10b	223	267		In their stubborn ignorance, they continue.	
+nod10b	267	291		to work to forestall this future.	
+nod10b	312	349		This bloody juggernaut is GDI's newest weapon.	
+nod10b	357	401		They haven't started production yet, and they won't if you continue	
+nod10b	401	446		to meet expectations and maintain your performance.	
+nod10b	446	490		You will lead Brotherhood snipers onto the GDI base.	
+nod10b	490	535		base, find the weapons factory and destroy this beast.	
+nod10b	535	572		in his nest. Take no prisoners.	
+nod10b	580	622		and make no excuses, this must be done.	
+nod11	45	79		I hope I can trust you with this.	
+nod11	89	134		GDI has stolen the plans and only pro-	
+nod11	134	178		prototype of our most valuable weapon.	
+nod11	178	208		I call it Ezekiel's wheel.	
+nod11	223	267		Essentially, it's a stealth tank.	
+nod11	267	297		Get it back.	
+nod11	312	355		Recapture the base without harming the wheel and be certain to wipe out all	
+nod11	357	402		the present GDI forces to ensure that they never steal from me again.	
+nod12	45	87		It has been truthfully said that knowledge is	
+nod12	89	134		power as you are no longer a man.	
+nod12	134	178		no doubt aware, GDI has begun field testing.	
+nod12	178	223		satellite-based ion cannon despite your previous success.	
+nod12	267	312		but it does provide one with an interesting speculation.	
+nod12	312	357		Inside this communication satellite	
+nod12	357	401		of security codes that provide GDI access to this ultimate weapon.	
+nod12	401	446		It is imperative that the Brotherhood see	
+nod12	446	476		Secure these codes now.	
+nod12	490	535		You must capture the center and retrieve the security code from the center.	
+nod12	535	578		their databases. Be steadfast. Do not be	
+nod12	580	610		no matter what the cost.	
+nod13	45	75		We have reached the end.	
+nod13	89	134		The final piece to my puzzle is within your grasp.	
+nod13	134	175		Two GDI bases rest on ground. I have chosen	
+nod13	178	211		to be the cradle of my temple.	
+nod13	211	223		Remove them in--	
+nod13	223	238		in any way you can.	
+nod2	45	75		Back so soon.	
+nod2	89	134		Let's see how you do with something important.	
+nod2	134	178		For too many years, Jean.	
+nod2	178	223		The GDI forces have maintained a stranglehold on Egypt.	
+nod2	223	267		It's fallen upon us to liberate these citizens' crime.	
+nod2	267	312		crying out for a better way of life.	
+nod2	312	357		to establish a base here to eliminate the smothering presence.	
+nod2	357	401		It's too risky to move our head.	
+nod2	401	445		heavy forces in, so we want you to sneak in with a few exp...	
+nod2	446	490		troops and set up a forward attack post.	
+nod2	490	535		By the way, there's more than enough time.	
+nod2	535	580		for you to harvest. That should easily pay your expenses.	
+nod2	580	624		If you were detected.	
+nod2	624	669		You fail. If you fail, you die.	
+nod3	45	89		Cain is going to be pleased to hear how skillfully	
+nod3	89	119		you've handled yourself.	
+nod3	119	134		And a word for me to cane.	
+nod3	134	157		goes a long way in the brotherhood.	
+nod3	178	223		These walls imprison many friends and men.	
+nod3	223	248		members of the brotherhood.	
+nod3	248	268		Free them regardless	
+nod3	302	312		Overwhelm the prison.	
+nod3	312	342		but leave it standing.	
+nod4a	134	178		GDI is evacuating the village of Olan.	
+nod4a	178	193		Mom, hug you.	
+nod4a	267	312		Not command directive.	
+nod4a	401	446		Destroy village and terminate GDI rescue	
+nod4a	490	526		destroy residual GDI presence.	
+nod4b	134	179		GDI escalating now so we	
+nod4b	204	223		Non-factions require	
+nod4b	312	376		not command directive.	
+nod4b	446	487		Aid not supporters defense against	
+nod4b	490	535		GDI incursion.	
+nod4b	535	580		eliminate GDI presence in the region.	
+nod5	45	75		I have good news.	
+nod5	75	89		While I was at a...	
+nod5	89	119		Top level briefing with Kane.	
+nod5	119	134		I made mention of your	
+nod5	134	178		accomplishments and efforts. He's somewhat impressed.	
+nod5	178	223		and is interested to see how you handle your next assignment.	
+nod5	267	312		and his personal commander is massing an assault.	
+nod5	312	327		through Algeria.	
+nod5	327	355		We need to be assured that	
+nod5	357	401		ADI's HN Warthogs flying out of Lagos.	
+nod5	401	431		Do not hinder his progress.	
+nod5	431	446		Your goal is to...	
+nod5	446	490		set up surface-to-air missile batteries and destroy	
+nod5	490	510		the GDI airbase.	
+nod5	535	580		You have caught Kane's eye and he is watching.	
+nod5	580	610		Do not fail me.	
+nod6	45	75		I was starting to trust you.	
+nod6	89	128		Kane has asked for your services specifically.	
+nod6	134	164		He thinks you can handle this	
+nod6	178	223		GDI is--	
+nod6	223	267		imported a nuclear detonator and Kane's intelligence shows	
+nod6	267	312		it hasn't even been unpacked yet.	
+nod6	312	338		This seems so brilliant.	
+nod6	338	357		Sneak into the GDI base.	
+nod6	357	398		with a small task force. Find the crate and get out.	
+nod6	401	416		if you can.	
+nod6	416	431		And if you're lucky, I'll have a	
+nod6	431	446		chance to help you.	
+nod6	446	491		a helicopter waiting for you.	
+nod7a	45	89		Well, there's no stopping.	
+nod7a	89	131		you is there.	
+nod7a	134	178		Now Kane wants you to destroy this village.	
+nod7a	178	223		It's the last front standing between him and his Thai beer.	
+nod7a	223	267		operations. There are some civilians there.	
+nod7a	267	312		but they're sick and dying, so you should be able to handle	
+nod7a	312	341		them quite easily.	
+nod7a	341	356		And don't worry about any GDCs.	
+nod7a	357	401		intelligence tells me they're just	
+nod7a	401	425		Just a few scientists lurking about.	
+nod7b	45	89		Well, there's no stopping you.	
+nod7b	89	134		is there. But Cain may not be as impressed with you.	
+nod7b	134	178		you as I thought. You've been relegated to a simple problem.	
+nod7b	178	208		propaganda mission.	
+nod7b	223	267		sneak into this GDI base and steal their new	
+nod7b	267	311		toy. They call it Orca and it's a high	
+nod7b	312	337		speed attack helicopter.	
+nod7b	337	356		Use it to destroy this	
+nod7b	401	429		a no-brainer for someone of your caliber.	
+nod8	45	89		Well done. You are truly becoming Kane's favorite.	
+nod8	89	134		How would you like to ensure your place in the...	
+nod8	134	178		highest echelons of Nod.	
+nod8	178	223		They were ambitious enough to take on a mission of tremendous magnitude.	
+nod8	223	267		Your goal is so secret, even Kane.	
+nod8	267	312		knows nothing of it yet. You see, power shifts quickly.	
+nod8	312	342		quickly in the Brotherhood.	
+nod8	357	401		I've taken a look at this.	
+nod8	401	433		liberty of dispatching your troops to the U.S.	
+nod8	446	490		Kane has been loath to attack America, but I feel that	
+nod8	490	520		It's time, and that you're the one to do it.	
+nod8	535	565		This is the Pentagon.	
+nod8	580	624		Your frontal attack with your strongest forces should render their military	
+nod8	624	639		center of opera--	
+nod8	713	758		Yes, power shield.	
+nod8	758	788		more quickly than some people think.	
+nod8	802	840		I am Kane.	
+nod8	847	882		I get your troops back from the States.	
+nod8	882	891		I want you to...	
+nod8	892	936		take what men you have left and secure this abandoned GDI base.	
+nod8	936	981		Once in, build up an arsenal.	
+nod8	981	1025		of weapons and use them to wipe out the remaining GDI presence.	
+nod8	1025	1055		Oh, and...	
+nod8	1070	1100		Congratulations on your promotion.	
+nod9	45	89		African campaign is going well.	
+nod9	89	134		Fortifications have been weakened by GDI attacks from the Nile.	
+nod9	134	178		If our bases are under fire, then I need	
+nod9	178	223		you to reinforce and rebuild.	
+nod9	223	253		from this region once and for all.	
+nod9	267	312		towards that end we have developed a new	
+nod9	312	337		weapon you may find useful.	
+nod9	847	892		It's your move.	
+nodend1	267	312		At the United Nations today, angry political leaders...	
+nodend1	312	357		leaders of the G7 nations issued a formal	
+nodend1	357	399		statement denying complicity in last	
+nodend1	401	446		Tuesday's tragedy involving Paris's fame.	
+nodend1	446	490		Eiffel Tower, the death toll in Wai'a.	
+nodend1	490	535		what some are calling an unwarranted attack.	
+nodend1	535	580		past 700 today as rescue	
+nodend1	580	624		workers and United Nations teams continue	
+nodend1	624	668		to sift through the rubble, unearthing fourteen	
+nodend1	669	712		more bodies from what was once Paris's most	
+nodend1	713	758		famous landmark.	
+nodend1	758	798		Henri Prichard, safe in London at the	
+nodend1	802	847		time of the attack reiterated his support.	
+nodend1	847	892		of the UN statement, despite growing.	
+nodend1	892	936		opposition to Global Defence Initiative policies.	
+nodend1	936	981		Prechard labeled the disaster.	
+nodend1	981	1024		quote a mind-numbing attack.	
+nodend1	1025	1070		GDI task force command.	
+nodend1	1070	1115		Commander General Mark Shepard, accompanied by U.S. Attorney General	
+nodend1	1115	1159		Attorney General Nancy Griffith testified before...	
+nodend1	1159	1204		Senate congressional hearing earlier today.	
+nodend1	1204	1248		Shepard once the golden boy of international diplomacy.	
+nodend1	1248	1293		diplomacy wilted under intense cross-exact action.	
+nodend1	1293	1337		from hostile senators demanding	
+nodend1	1337	1382		explanations for the blast that leveled the historic	
+nodend1	1382	1427		landmark and sparked an international	
+nodend1	1427	1470		debate on the need for more effective safeguards.	
+nodend1	1471	1501		in the age of high-tech warfare.	
+nodend1	1516	1559		Defensive but unapologetic, Shepard admitted	
+nodend1	1560	1605		He had no idea how security access was	
+nodend1	1605	1647		GDI's, how to support orbiting space.	
+nodend1	1828	1873		I'm so happy you're alive!	
+nodend1	1917	1961		♪ I need the hate, but there's no other way ♪	
+nodend1	1962	1992		But I'm alright!	
+nodend1	2051	2096		Let it roll the beat of life!	
+nodend1	2185	2229		It's the end of the song!	
+nodend1	2407	2450		♪ You're amazing ♪	
+nodend1	2541	2586		Come to the justice, hate me!	
+nodend1	2586	2629		Black bottles of brother!	
+nodend1	2675	2718		I'm a loser, just want to do it now.	
+nodend1	2764	2794		Yeah, yeah, yeah, yeah, yeah	
+nodend1	2898	2943		I live in this world.	
+nodend2	223	267		Angry political leaders of the G.	
+nodend2	267	311		7 nations issued a formal statement denied	
+nodend2	312	357		In last Tuesday's tragedy...	
+nodend2	357	401		involving the most famous address in the world.	
+nodend2	401	446		1600 Pennsylvania Avenue.	
+nodend2	446	490		Washington, D.C.'s renowned White House.	
+nodend2	490	535		The death toll and what some are calling an end.	
+nodend2	535	580		an unwarranted attack past 600.	
+nodend2	580	623		today as rescue workers and United Nations	
+nodend2	624	664		teams continued to sift through the Rebel.	
+nodend2	669	713		unearthing 12 more bodies from what was	
+nodend2	713	758		once the seat of Western democracy.	
+nodend2	758	802		US President Robert Fielding, safe at Camp David.	
+nodend2	802	845		at the time of the explosion reiterated his	
+nodend2	847	892		support of the UN statement despite growing.	
+nodend2	892	936		opposition to Global Defense Initiative policies.	
+nodend2	936	981		Fielding labeled the disaster.	
+nodend2	981	1022		quote, "a mind-numbing accident."	
+nodend2	1025	1070		GDI Task Force	
+nodend2	1070	1115		Commander General Mark Shepard, accompanied by U.S.	
+nodend2	1115	1159		Attorney General Nancy Griffith testified before...	
+nodend2	1159	1204		Senate congressional hearing earlier today.	
+nodend2	1204	1248		Shepard once the golden boy of international development.	
+nodend2	1248	1293		diplomacy wilted under intense cross-explanation.	
+nodend2	1293	1337		examination from hostile senators, demands that the Senate is not in the right place.	
+nodend2	1337	1382		and the ending explanations for the blast that leveled the historian.	
+nodend2	1382	1427		landmark and sparked an international	
+nodend2	1427	1471		debate on the need for more effective safeguards.	
+nodend2	1471	1501		in the age of high-tech warfare.	
+nodend2	1516	1560		Defensive but unapologetic, Shepard admitted	
+nodend2	1560	1602		he had no idea how security access	
+nodend2	1605	1650		for GBI's hot secret organize space code.	
+nodend2	1828	1873		I'm telling you why.	
+nodend2	1962	1992		But I'm alright!	
+nodend2	2051	2096		Let it roll the beat of life!	
+nodend2	2185	2229		It's terrible time!	
+nodend2	2407	2450		♪ You're amazing ♪	
+nodend2	2541	2586		Come to the justice, hate me!	
+nodend2	2586	2630		Five bottles of brother!	
+nodend2	2675	2718		I'm a loser, just wanna do it!	
+nodend2	2764	2794		Yeah, yeah, yeah, yeah, yeah	
+nodend2	2898	2943		I live in this city.	
+nodend3	267	312		at the United.	
+nodend3	312	356		nations today angry political leaders of the	
+nodend3	357	392		G7 nations issued a formal statement	
+nodend3	401	446		denying complicity in last Tuesday's tragedy.	
+nodend3	446	485		involving the British Houses of Parliament and	
+nodend3	490	535		Big Ben, the world's most famous clock.	
+nodend3	535	579		The death toll and what some are calling an unwarranted	
+nodend3	580	624		attack past 1100 today.	
+nodend3	624	669		as rescue workers and United Nations teams.	
+nodend3	669	709		continued to sift through the rubble.	
+nodend3	713	757		12 more bodies from what was once this	
+nodend3	758	802		seat of British government. Prime Minister.	
+nodend3	802	847		Francis Weatherill, safe at checkers at the...	
+nodend3	847	892		time of the explosion reiterated his support	
+nodend3	892	936		of the UN statement, despite growing up.	
+nodend3	936	981		opposition to Global Defense Initiative policies.	
+nodend3	981	1025		Weatherill labeled the disaster, quote.	
+nodend3	1025	1055		a mind-numbing accident.	
+nodend3	1070	1115		GDI task force command	
+nodend3	1115	1159		General Mark Shepard accompanied by U.S. Attorney General	
+nodend3	1159	1204		General Nancy Griffith testified before...	
+nodend3	1204	1248		congressional hearing earlier today.	
+nodend3	1248	1293		once the golden boy of international diplomacy.	
+nodend3	1293	1337		and intimacy wilted under intense cross-examining.	
+nodend3	1337	1381		from hostile senators demanding	
+nodend3	1382	1426		explanations for the blast that leveled the historic	
+nodend3	1427	1466		landmark and sparked an international	
+nodend3	1471	1516		debate on the need for more effective safeguards.	
+nodend3	1516	1546		in the age of high-tech warfare.	
+nodend3	1560	1590		but unapologetic.	
+nodend3	1605	1650		have no idea how security passes through.	
+nodend3	1962	2004		♪ Feel alright ♪	
+nodend3	2051	2096		I need to hold my feet, oh yeah	
+nodend3	2586	2628		♪ If I fall on the ground ♪	
+nodend3	2942	2985		♪ In the mountains ♪	
+nodend3	3032	3069		♪ Yeah, right now ♪	
+nodend4	223	267		At the United Nations today, angry	
+nodend4	267	311		political leaders of the G7 nations is	
+nodend4	312	355		issued a formal statement denying complicity	
+nodend4	357	400		last Tuesday's tragedy involving Berlin's	
+nodend4	401	445		famed Brandenburg Gate. The death toll	
+nodend4	446	490		in what some are calling an unwarranted attack.	
+nodend4	490	535		past 900 today as rescue.	
+nodend4	535	579		workers and United Nations teams continue	
+nodend4	580	624		to sift through the rubble, unearthing 12--	
+nodend4	624	668		more bodies from what was once Berlin's most	
+nodend4	669	713		famous landmark, German President, and...	
+nodend4	713	758		Helmut Biermann, safe in London at the time.	
+nodend4	758	802		of the explosion reiterated his support of the	
+nodend4	802	847		the UN statement, despite growing opposition.	
+nodend4	847	892		to Global Defense Initiative policies.	
+nodend4	892	936		Beermann labeled the disaster, quote.	
+nodend4	936	966		A mind-numbing accident.	
+nodend4	981	1025		GDI task force	
+nodend4	1025	1070		Commander General Mark Shepard, accompanied by U.S.	
+nodend4	1070	1113		Attorney General Nancy Griffith testified before	
+nodend4	1115	1156		or a Senate congressional hearing earlier today.	
+nodend4	1159	1203		Shepard once the golden boy of international	
+nodend4	1204	1248		diplomacy wilted under intense cross	
+nodend4	1248	1293		examination from hostile senators to men	
+nodend4	1293	1337		and the other.	
+nodend4	1337	1382		landmark and sparked an international	
+nodend4	1382	1427		debate on the need for more effective safeguards	
+nodend4	1427	1471		in the age of high-tech warfare.	
+nodend4	1471	1516		Defensive but unapologetic, Shepard admits--	
+nodend4	1516	1560		he had no idea how security access	
+nodend4	1560	1605		for GDI's hot secret orbiting space.	
+nodend4	1828	1870		♪ I want it to be you ♪	
+nodend4	1962	2004		♪ I feel alright ♪	
+nodend4	2051	2096		I do hope I'm feeling it	
+nodend4	2318	2360		♪ Can't you hold my hand ♪	
+nodend4	2586	2628		♪ There's that bottom of the ground ♪	
+nodend4	2720	2750		Moo-Ling!	
+nodfinal	0	45		Your efforts have landed us here, my friend.	
+nodfinal	45	89		My faithful friend.	
+nodfinal	89	134		Complete, and we are about to embark upon	
+nodfinal	134	155		our greatest exploit.	
+nodfinal	178	223		For now relax and watch as my net...	
+nodfinal	223	263		runners dance through the web of cyberspace.	
+nodfinal	267	297		One's inside.	
+nodfinal	312	342		The world is at my fingertips.	
+nodfinal	1828	1872		Welcome to the Global Defence Initiative Orbiter.	
+nodfinal	1872	1916		defense matrix.	
+podium	0	30		It's a lie.	
+podium	45	81		it, GDI wouldn't slaughter children.	
+podium	134	178		at Tiberium Center.	
+podium	178	223		Another incident of GDI reacting to incorrect information.	
+podium	223	253		Any comment?	
+podium	267	290		GDI funding because.	
+retro	134	179		I don't think you understand what's happening here.	
+retro	223	238		I'm gonna spill it!	
+retro	238	253		I'm gonna spill it!	
+retro	267	297		You! All over in Stan's floor!	
+retro	357	401		Now give me everything I want!	
+retro	401	431		and give it to me now or it's over for you!	
+retro	446	490		That's real funny tough guy!	
+retro	490	520		Real Fun! Here you go!	
+sethpre	45	87		Before you can truly shape the future, you must first-	
+sethpre	89	118		Possess the past.	
+sethpre	118	134		Assimilate our history.	
+sethpre	134	164		for it is your own.	
+sethpre	178	223		you to view this.	
+sethpre	223	267		Brotherhood Archives.	
+sethpre	267	312		The Brotherhood desire.	
+sethpre	312	357		a world of peace, unity, and eternal peace.	
+sethpre	401	446		The Brotherhood springs from the lowest of places.	
+sethpre	446	490		of community and peace to other worlds.	
+sethpre	490	520		and abused nations.	
+sethpre	580	610		heralds the dawn of a new age.	
+sethpre	624	669		The Brotherhood embraces this age, harvesting time.	
+sethpre	669	714		to further expand our collective beliefs.	
+sethpre	847	892		Tiberium continues to confound the scientific community.	
+sethpre	892	936		soaking up ground minerals and soil nutrients.	
+sethpre	936	981		like a sponge.	
+sethpre	981	1025		result of this unique leaching process creates the form	
+sethpre	1025	1070		of Tiberium crystals rich in precious	
+sethpre	1070	1140		metal so available for collection with a minimum of mining	
+tbrinfo1	0	30		World news and opinion.	
+tbrinfo1	45	75		items transmitted.	
+tbrinfo1	178	223		Ground and air skirmishes between Nod and Jupiter.	
+tbrinfo1	223	267		The WDI forces escalated today when not	
+tbrinfo1	267	312		reacting to recent GDI funding.	
+tbrinfo1	312	357		launched a full-scale ground attack against	
+tbrinfo1	357	387		GDI troops in Africa.	
+tbrinfo1	669	713		GDI Spokesman continued to deny rumors	
+tbrinfo1	713	758		of continued weapons tests involving orbiting lasers.	
+tbrinfo1	758	801		cannons capable of leveling entire armies in	
+tbrinfo1	981	1025		The exclusive photos smuggled out of the world Tiberium recently	
+tbrinfo1	1025	1070		Center show evidence of serious ecological consequences.	
+tbrinfo1	1070	1100		in Tiberium-rich areas.	
+tbrinfo1	1115	1159		these unusual effects on plant life have any relationship to...	
+tbrinfo1	1159	1202		recent reports of Tiberium poisoning in humans,	
+tbrinfo1	1204	1219		remains to be seen.	
+tbrinfo1	1248	1293		And the death toll so far...	
+tbrinfo1	1308	1321		God only knows.	
+tbrinfo1	1337	1382		This is Greg Burdette, stand up.	
+tbrinfo1	1382	1427		in front of what GDI terrorists have left for the St. Olaf.	
+tbrinfo1	1427	1442		on Ski Orphanage.	
+tbrinfo1	1471	1516		Don't look so surprised, Commander.	
+tbrinfo1	1516	1561		And don't look around for your eevee, it can't help you now.	
+tbrinfo1	1605	1635		What shall we talk about?	
+tbrinfo1	1650	1694		Your powerful GDI forces have been a massive...	
+tbrinfo1	1694	1739		and you yourself are a killer of children.	
+tbrinfo1	1739	1779		Now of course it's not true.	
+tbrinfo1	1783	1828		But the world only believes what the media tells them to believe	
+tbrinfo1	1828	1858		and I tell the media what to believe.	
+tbrinfo1	1858	1872		It's really quite simple.	
+tbrinfo1	1872	1902		Simple. Oh.	
+tbrinfo1	1917	1947		There's your little pet.	
+tbrinfo1	1962	2007		But now that I know where you live, Commander, it's only a matter of time.	
+tbrinfo1	2021	2051		Where I in your shoes.	
+tbrinfo1	2051	2081		I would spend my last earthly hours	
+tbrinfo1	2095	2125		Enjoying the world.	
+tbrinfo1	2140	2185		Of course, if you wish, you can spend them five--	
+tbrinfo1	2185	2229		for a lost cause.	
+tbrinfo1	2229	2259		But you know that you've lost.	
+tbrinfo2	45	90		Stand by for Tiberium Dangers update.	请收看泰伯利亚危害最新报道。
+tbrinfo2	223	267		Tiberium is named after the Tiber River in Italy.	泰伯利亚得名于意大利的台伯河，
+tbrinfo2	267	291		where it was first discovered.	那是它最早被发现的地方。
+tbrinfo2	401	446		There are now more than 200 areas of the Earth.	如今，地球上已有超过200处地区
+tbrinfo2	446	490		affected by Tiberium deposits.	受到泰伯利亚沉积影响。
+tbrinfo2	490	535		Tiberium appears to be spreading by means of conveyance.	泰伯利亚似乎正通过某种方式扩散。
+tbrinfo2	624	669		Dr. Mobius, tell our viewers.	莫比乌斯博士，请告诉观众
+tbrinfo2	669	714		viewers just what Tiberium really is.	泰伯利亚究竟是什么。
+tbrinfo2	758	802		non-carbon-based element that appears to have	它是非碳基元素，却似乎具有
+tbrinfo2	802	847		strong, fairest qualities with non-reactive.	强烈而稳定的能量特性。
+tbrinfo2	847	892		resonating reversible energy that has	一种可逆能量，能够
+tbrinfo2	892	936		tendency to disrupt carbon-based molecular	破坏碳基分子的结构，
+tbrinfo2	936	976		structures within consequent in	进而引发连锁反应。
+tbrinfo2	981	1025		and equal positrons.	并释放出等量正电子。
+tbrinfo2	1025	1069		on the first, second and ninth quack rings.	在第一、第二和第九电子层。
+tbrinfo2	1070	1113		Whoa, is that good or bad?	哇，这算是好事还是坏事？
+tbrinfo2	1115	1159		Let me put it this way, Eddie.	这么说吧，埃迪，
+tbrinfo2	1159	1189		The possibilities of Tiberium?	泰伯利亚的可能性
+tbrinfo2	1204	1234		are limitless.	是无限的。
+tbrinfo2	1248	1293		Well, now let me ask you,	那么让我来问你，
+tbrinfo2	1293	1337		limitless. We now know that not only	无限意味着什么？我们现在知道，
+tbrinfo2	1337	1382		only dose Tiberium, leach elements from the soil, but it appears that it is not a good	泰伯利亚不仅从土壤中沥滤矿物，
+tbrinfo2	1382	1427		peers who also leach vital nutrients from all plant life.	还会吸走植物生命的养分。
+tbrinfo2	1427	1471		Human contact with Tiberium is extremely toxic.	人体接触泰伯利亚极易中毒，
+tbrinfo2	1471	1516		and often fatal. Exposure should be avoided.	往往致命。必须避免接触。
+tbrinfo3	45	89		funded research shows the following incidents of Tiberium.	
+tbrinfo3	89	134		related illnesses.	
+tbrinfo3	134	164		respiratory ailments.	
+tbrinfo3	267	297		reproductive ailments.	
+tbrinfo3	387	417		Immune system.	
+tbrinfo3	490	535		and other barbarian-related deaths.	
+tbrinfo3	580	624		Spores emitted by Tiberium infected	
+tbrinfo3	624	669		appear to be a source of Tiberium-related illness.	
+tbrinfo3	669	699		The world scientific community is focused on	
+tbrinfo3	713	743		Facing its research on this deadly spore.	
+tbrinfo3	802	847		Tiberium is a new life form.	
+tbrinfo3	847	877		Quite simply put, it seems to be	
+tbrinfo3	892	936		to be adapting the Earth's terrain, foliage, and environment.	
+tbrinfo3	936	966		to suit its own alien nature.	
+tbrinfo3	981	1023		If this is the case, ladies and gentlemen,	
+tbrinfo3	1025	1070		We are facing a killer beyond that of our most turbulent	
+tbrinfo3	1070	1115		nightmares. It is not an issue.	
+tbrinfo3	1115	1156		exaggeration to state that the future of the entire	
+tbrinfo3	1159	1183		planet may be in jeopardy.	
+tbrinfo3	1204	1249		May God have mercy on our souls.	
+tiberfx	178	213		nod research indicates the following.	
+tiberfx	223	267		Humans in GDI friendly territories.	
+tiberfx	267	311		are suffering respiratory problems in significant	
+tiberfx	357	401		Tiberium also has a	
+tiberfx	401	444		profound negative impact on human immune	
+tiberfx	446	476		and reproductive systems.	
+tiberfx	490	535		Still unknown is the exp...	
+tiberfx	535	580		extent to which Tiberium affects human DNA.	
+tiberfx	580	624		Nod analysts predict three.	
+tiberfx	624	669		Three out of five humans will suffer Tiberium-related.	
+tiberfx	669	713		illnesses within the next three years.	
+tiberfx	713	758		End transmission. Stand by.	

@@ -94,6 +94,20 @@ def main():
     else:
         print("OK  TS 字幕目录已清理")
 
+    print("\n=== FMV 字幕表 ===")
+    fmv = GAME / "i18n" / "zh-cn" / "fmv_zh-cn.tsv"
+    if not fmv.exists():
+        ok = False
+        print("FAIL fmv_zh-cn.tsv 未部署")
+    else:
+        lines = fmv.read_text(encoding="utf-8").splitlines()
+        translated = sum(1 for line in lines if line.count("\t") == 5 and line.split("\t")[5])
+        if translated:
+            print(f"OK  fmv_zh-cn.tsv 已翻译 {translated} 行")
+        else:
+            ok = False
+            print("FAIL fmv_zh-cn.tsv 中文列为空")
+
     print("\nVERIFY_" + ("OK" if ok else "FAIL"))
 
 

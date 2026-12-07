@@ -157,6 +157,14 @@ bool LoadMovieSubtitles(const char* vqa_filename);
 const char* SubtitleAt(double progress_percent);
 void ClearSubtitles();
 
+// Frame-accurate FMV subtitles: fmv_zh-cn.tsv with columns
+// movie / start_frame / end_frame / speaker / english / chinese.
+// Names are normalised to lower case without the .vqa extension.
+bool LoadFmvTable(const std::string& path);
+bool LoadFmvMovie(const char* vqa_filename);
+const char* FmvSubtitleAt(int frame);
+void ClearFmvMovie();
+
 // Diagnostics ------------------------------------------------------------
 size_t TableSize();
 size_t GlyphCount();

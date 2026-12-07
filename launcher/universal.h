@@ -18,7 +18,9 @@ struct UniversalProfile {
     // than crashing on a guessed address.
     uint32_t ExtractString, CcDrawShape, MixRetrieve, HiresRetrieve;
     uint32_t ScorePrintCtor, BuildFrame, TextButtonCtor, TextButtonDraw, FrameHeight;
+    uint32_t PlayMovie, VQCallBack, VQPalettePtr;
     int esPatch, ccPatch, mrPatch, hrPatch, spPatch, bfPatch, tbPatch, tbdPatch;
+    int pmPatch, vqPatch;
 };
 
 // Scan a 64-bit vanillatd.exe and discover all hook points without any
