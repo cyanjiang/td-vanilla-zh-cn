@@ -13,6 +13,7 @@
 |                                             |                                                 |
 | ------------------------------------------- | ----------------------------------------------- |
 | ![主菜单](docs/screenshots/01-mainmenu-zh.png) | ![任务列表](docs/screenshots/02-missionlist-zh.png) |
+| ![过场字幕](docs/screenshots/03-fmv-subtitle-zh.png) | |
 
 *截图取自真实游戏画面。底层游戏美术归其权利人所有，这里只展示汉化层。*
 
