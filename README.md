@@ -59,14 +59,17 @@
 
 - Steam 上安装的《Command & Conquer》游戏数据；
 - Vanilla-Conquer 的 `vanillatd.exe`，以及 Windows 下配套的 `SDL2.dll`、`OpenAL32.dll`，放进游戏目录；
-- 本项目的 `td_launcher.exe` 和 `assets/zh-cn/` 目录。
+- 本项目的汉化文件。下载 Release 的 `td-vanilla-zh-cn-v0.1.0-bin.zip` 时，包内是 `td_launcher.exe` 和 `i18n/zh-cn/`；如果从源码构建，则是 `launcher/td_launcher.exe` 和 `assets/zh-cn/`。
 
 然后：
 
 1. 把 `td_launcher.exe` 放到 `vanillatd.exe` 所在目录（Steam 上是 `...\Command & Conquer\`）。
-2. 把 `assets/zh-cn/` 整个目录复制到 `<游戏目录>\i18n\zh-cn\`，目录里应有 `zh-cn.tsv` 和 `fnt8.ckf` 到 `fnt20.ckf`。
+2. 放好语言包：
+   - 用二进制包：把包内的 `i18n` 目录整个复制到游戏目录，得到 `<游戏目录>\i18n\zh-cn\`。
+   - 用源码构建：把 `assets/zh-cn/` 复制到 `<游戏目录>\i18n\zh-cn\`。
+   目录里应有 `zh-cn.tsv` 和 `fnt8.ckf` 到 `fnt20.ckf`。
 3. 双击 `td_launcher.exe`。它会扫描 `<游戏目录>\i18n\` 下所有带 `fnt*.ckf` 的子目录，列在语言下拉框里，默认选 `zh-cn`；确认游戏目录后点启动。
-4. 启动器把内嵌的 DLL 释放到游戏目录，以挂起状态启动 `vanillatd.exe`，再注入 DLL 并恢复运行。
+4. 启动器把内嵌的 DLL 释放到游戏目录，以挂起状态启动 `vanillatd.exe`，再注入 DLL 并恢复运行。二进制包根目录另附的 `vc_i18n_inject.dll` 仅供校验，不需要手动复制。
 
 第一次启动如果 Windows 弹出 SmartScreen 提示，选择 *更多信息* → *仍要运行*。
 
