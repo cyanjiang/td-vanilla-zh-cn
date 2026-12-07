@@ -49,6 +49,12 @@ typedef void (*TextButtonCtorFn)(void* self, int id, const char* text, uint64_t 
                                  int x, int y, int w, int h, int flags);
 typedef void (*TextButtonDrawFn)(void* self, bool forced);
 typedef unsigned short (*FrameHeightFn)(const void* shapefile);
+// FMV subtitles. Play_Movie(name, theme, clrscrn) receives the bare VQA name;
+// VQ_Call_Back(framebuffer, frame) is called once per decoded frame BEFORE the
+// game scales SysMemPage to the display surface, so drawing here survives the
+// 2x interpolation just like a native overlay would.
+typedef void (*PlayMovieFn)(const char* name, uint64_t theme, bool clrscrn);
+typedef int  (*VQCallBackFn)(unsigned char* framebuffer, int frame);
 // The second argument is either a string-table id or a raw const char*.
 // Keep all 64 bits: truncating it to int would destroy a pointer on x64.
 typedef void* (*ScorePrintCtorFn)(void* self, uint64_t string_or_id, int x, int y,
@@ -72,6 +78,8 @@ static hook::Hook  g_hookMixRetrieve;
 static hook::Hook  g_hookBuildFrame;
 static hook::Hook  g_hookTextButtonCtor;
 static hook::Hook  g_hookTextButtonDraw;
+static hook::Hook  g_hookPlayMovie;
+static hook::Hook  g_hookVQCallBack;
 static BufferPrintFn g_origBufferPrint = nullptr;
 static StringPixelWidthFn g_origStringWidth = nullptr;
 static CharPixelWidthFn g_origCharWidth = nullptr;
@@ -86,6 +94,8 @@ static BuildFrameFn g_origBuildFrame = nullptr;
 static TextButtonCtorFn g_origTextButtonCtor = nullptr;
 static TextButtonDrawFn g_origTextButtonDraw = nullptr;
 static FrameHeightFn g_origFrameHeight = nullptr;
+static PlayMovieFn   g_origPlayMovie = nullptr;
+static VQCallBackFn  g_origVQCallBack = nullptr;
 static ScorePrintCtorFn g_origScorePrintCtor = nullptr;
 static ScoreUpdateFn    g_origScoreUpdate = nullptr;
 static bool g_installed = false;
@@ -1413,6 +1423,115 @@ static void Hooked_TextButtonDraw(void* self, bool forced)
     hook::CallOriginal(g_hookTextButtonDraw, g_origTextButtonDraw, self, forced);
 }
 
+// ---- FMV subtitle drawing ------------------------------------------------
+// The VQA frame is a 320x200 indexed image. Writing here (before the game's
+// 2x interpolation) is the same path a native Westwood caption would use;
+// no external window or overlay is involved.
+static void FmvPickInk(int& ink, int& outline)
+{
+    // Fixed body colour. C&C's VQA movies are 320x200 indexed frames whose
+    // palette is installed by the decoder; VQPalette is only valid AFTER the
+    // callback's own Check_VQ_Palette_Set(), and movies that never switch
+    // palette leave that global at garbage. Reading it here crashed or gave a
+    // bogus pointer, so we use fixed indices from the game's standard ramp.
+    // Index 41 is the bright yellow-white the localised UI already uses for
+    // CJK text; index 0 is black for the outline.
+    ink = 41;
+    outline = 0;
+}
+
+static void FmvDrawSubtitle(unsigned char* buffer, const char* text)
+{
+    if (!buffer || !text || !*text) return;
+    const int oldFace = vc_i18n::FacePx();
+    vc_i18n::SelectFont(12);
+
+    int ink = 255, outline = 0;
+    FmvPickInk(ink, outline);
+    // Do NOT dereference the VQPalette global here. It can be NULL or stale on
+    // the first decoded frame and reading through it was the crash cause.
+    // Fixed indices plus an explicit s.color mean Draw() never needs a palette.
+
+    vc_i18n::Surface s;
+    s.pixels = buffer;
+    s.width = 320;
+    s.height = 200;
+    s.pitch = 320;
+    s.palette = nullptr;
+    s.color = ink;   // >= 0: Draw() writes this index directly, no palette read.
+
+    std::string wrapped = vc_i18n::WrapUtf8(text, 288);
+    std::vector<std::string> lines;
+    size_t begin = 0;
+    for (;;) {
+        const size_t e = wrapped.find('\n', begin);
+        lines.push_back(wrapped.substr(begin, e == std::string::npos ? std::string::npos : e - begin));
+        if (e == std::string::npos) break;
+        begin = e + 1;
+    }
+    if (lines.size() > 3) lines.resize(3);
+
+    const int cell = vc_i18n::LineHeight();
+    // Sit above the bottom letterbox band where Westwood puts its copyright
+    // crawl. 24px margin keeps the caption clear of it after 2x scaling.
+    const int bottomMargin = 24;
+    int y = 200 - bottomMargin - static_cast<int>(lines.size()) * cell;
+    if (y < 4) y = 4;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].empty()) continue;
+        const int w = static_cast<int>(vc_i18n::Measure(lines[i].c_str()));
+        int x = (320 - w) / 2;
+        if (x < 2) x = 2;
+        // Eight-neighbour outline, then the face. A thick dark ring is what
+        // keeps the caption readable after the game's 2x interpolation blurs
+        // the indexed 320x200 frame.
+        s.color = outline;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (dx == 0 && dy == 0) continue;
+                vc_i18n::Draw(s, lines[i].c_str(), x + dx, y + dy);
+            }
+        }
+        s.color = ink;
+        vc_i18n::Draw(s, lines[i].c_str(), x, y);
+        y += cell;
+    }
+    vc_i18n::SetFacePx(oldFace);
+}
+
+static void Hooked_PlayMovie(const char* name, uint64_t theme, bool clrscrn)
+{
+    static int logged = 0;
+    if (vc_i18n::Active()) {
+        const bool loaded = vc_i18n::LoadFmvMovie(name);
+        if (logged++ < 8) {
+            Log("FMV movie=[%s] subs=%d", name ? name : "(null)", loaded ? 1 : 0);
+        }
+    }
+    if (!g_origPlayMovie) return;
+    hook::CallOriginal(g_hookPlayMovie, g_origPlayMovie, name, theme, clrscrn);
+    vc_i18n::ClearFmvMovie();
+}
+
+static int Hooked_VQCallBack(unsigned char* buffer, int frame)
+{
+    // Draw timed Chinese subtitles directly into the VQA frame buffer before
+    // the game's 2x scale. VC_I18N_FMV_TEST forces a fixed caption on every
+    // frame for diagnosis; otherwise the frame-number index into fmv_zh-cn.tsv
+    // decides. Movies with no translated row draw nothing.
+    if (buffer && vc_i18n::Active() && g_hookPlayMovie.installed) {
+        static const char* test = getenv("VC_I18N_FMV_TEST");
+        if (test && *test) {
+            FmvDrawSubtitle(buffer, "过场字幕测试 中文 ABC 123");
+        } else {
+            const char* text = vc_i18n::FmvSubtitleAt(frame);
+            if (text && *text) FmvDrawSubtitle(buffer, text);
+        }
+    }
+    if (!g_origVQCallBack) return 0;
+    return hook::CallOriginal(g_hookVQCallBack, g_origVQCallBack, buffer, frame);
+}
+
 static void EnsureShapePointers()
 {
     static int tries = 0;
@@ -2515,6 +2634,31 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("TextButtonDraw symbol unavailable for this build");
     }
 
+    if (g_sym.PlayMovie && g_sym.pmPatchSize >= 14) {
+        if (hook::Install(g_hookPlayMovie, reinterpret_cast<void*>(g_sym.PlayMovie),
+                          reinterpret_cast<void*>(Hooked_PlayMovie), g_sym.pmPatchSize)) {
+            g_origPlayMovie = reinterpret_cast<PlayMovieFn>(g_sym.PlayMovie);
+            Log("PlayMovie hook installed at %llx (+%d)",
+                (unsigned long long)g_sym.PlayMovie, g_sym.pmPatchSize);
+        } else {
+            Log("PlayMovie hook failed");
+        }
+    } else {
+        Log("PlayMovie symbol unavailable for this build");
+    }
+    if (g_sym.VQCallBack && g_sym.vqPatchSize >= 14 && g_sym.VQPalettePtr) {
+        if (hook::Install(g_hookVQCallBack, reinterpret_cast<void*>(g_sym.VQCallBack),
+                          reinterpret_cast<void*>(Hooked_VQCallBack), g_sym.vqPatchSize)) {
+            g_origVQCallBack = reinterpret_cast<VQCallBackFn>(g_sym.VQCallBack);
+            Log("VQCallBack hook installed at %llx (+%d)",
+                (unsigned long long)g_sym.VQCallBack, g_sym.vqPatchSize);
+        } else {
+            Log("VQCallBack hook failed");
+        }
+    } else {
+        Log("VQCallBack/VQPalettePtr unavailable for this build");
+    }
+
     if (g_sym.CcDrawShape && g_sym.ccPatchSize >= 14) {
         if (hook::Install(g_hookCcDrawShape, reinterpret_cast<void*>(g_sym.CcDrawShape),
                           reinterpret_cast<void*>(Hooked_CcDrawShape), g_sym.ccPatchSize)) {
@@ -2541,15 +2685,18 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("ScorePrintCtor symbol unavailable for this build");
     }
 
-    Log("hooks installed (BufferPrint +%d / StringWidth +%d / CharWidth +%d / BriefMsg +%d / ExtractStr +%d / Hires +%d / Mix +%d / BuildFrame +%d / TextBtn +%d / TextDraw +%d / CcDraw +%d / ScoreCtor +%d)",
+    Log("hooks installed (BufferPrint +%d / StringWidth +%d / CharWidth +%d / BriefMsg +%d / ExtractStr +%d / Hires +%d / Mix +%d / BuildFrame +%d / TextBtn +%d / TextDraw +%d / CcDraw +%d / ScoreCtor +%d / PlayMovie +%d / VQCallBack +%d)",
         g_sym.bpPatchSize, g_sym.swPatchSize, g_sym.cwPatchSize, g_sym.bgPatchSize,
         g_sym.extractPatchSize, g_sym.hrPatchSize, g_sym.mrPatchSize, g_sym.bfPatchSize,
-        g_sym.tbPatchSize, g_sym.tbdPatchSize, g_sym.ccPatchSize, g_sym.spPatchSize);
+        g_sym.tbPatchSize, g_sym.tbdPatchSize, g_sym.ccPatchSize, g_sym.spPatchSize,
+        g_sym.pmPatchSize, g_sym.vqPatchSize);
     return 0;
 }
 
 extern "C" __declspec(dllexport) int VC_Inject_Shutdown()
 {
+    hook::Remove(g_hookVQCallBack);
+    hook::Remove(g_hookPlayMovie);
     hook::Remove(g_hookTextButtonDraw);
     hook::Remove(g_hookTextButtonCtor);
     hook::Remove(g_hookBuildFrame);

@@ -344,7 +344,44 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
             case 6: out.BuildFrame     = rva; out.bfPatch  = patch; break;
             case 7: out.TextButtonCtor = rva; out.tbPatch  = patch; break;
             case 8: out.TextButtonDraw = rva; out.tbdPatch = patch; break;
+            case 9: out.PlayMovie      = rva; out.pmPatch   = patch; break;
+            case 10: out.VQCallBack    = rva; out.vqPatch   = patch; break;
         }
+    }
+
+    // 7) VQPalette pointer global. VQA_Flag_To_Set_Palette stores the new
+    //    palette pointer with `mov [rip+disp32], rcx`, immediately followed by
+    //    stores to VQNumBytes/VQSlowpal/VQPaletteChange. Resolve the RIP-relative
+    //    target and accept it only when exactly one candidate lands in .data.
+    {
+        static const unsigned char vpSig[3] = {0x48, 0x89, 0x0d};
+        uint32_t candidate = 0;
+        int matches = 0;
+        for (const auto& s : secs) {
+            if (strncmp(s.name, ".text", 5)) continue;
+            size_t begin = s.rawOff, end = begin + s.rawSize;
+            if (end > d.size()) end = d.size();
+            for (size_t i = begin; i + 28 <= end; ++i) {
+                if (memcmp(&d[i], vpSig, 3)) continue;
+                if (d[i + 7] != 0x89 || d[i + 8] != 0x15) continue;
+                // VQA_Flag_To_Set_Palette also stores numbytes (dword),
+                // slowpal (byte) and palette-change (byte), then returns.
+                if (d[i + 13] != 0x44 || d[i + 14] != 0x88 || d[i + 15] != 0x05) continue;
+                if (d[i + 20] != 0xc6 || d[i + 21] != 0x05) continue;
+                if (d[i + 26] != 0x01 || d[i + 27] != 0xc3) continue;
+                int32_t disp = 0; memcpy(&disp, &d[i + 3], 4);
+                int64_t target = (int64_t)rvaOf(i) + 7 + disp;
+                bool inData = false;
+                for (const auto& ds : secs) {
+                    if (strncmp(ds.name, ".data", 5)) continue;
+                    if (target >= (int64_t)ds.va && target < (int64_t)(ds.va + ds.vsize)) inData = true;
+                }
+                if (!inData) continue;
+                candidate = (uint32_t)target;
+                ++matches;
+            }
+        }
+        if (matches == 1) out.VQPalettePtr = candidate;
     }
 
     return out.BufferPrint && out.StringPixelWidth && out.ColorXlat;
@@ -390,6 +427,9 @@ bool WriteProfileFile(const wchar_t* dir, const UniversalProfile& p)
     if (p.BuildFrame)     { fwprintf(f, L"BuildFrame=0x%08x\n",     p.BuildFrame);     fwprintf(f, L"bfPatch=%d\n", p.bfPatch); }
     if (p.TextButtonCtor) { fwprintf(f, L"TextButtonCtor=0x%08x\n", p.TextButtonCtor); fwprintf(f, L"tbPatch=%d\n", p.tbPatch); }
     if (p.TextButtonDraw) { fwprintf(f, L"TextButtonDraw=0x%08x\n", p.TextButtonDraw); fwprintf(f, L"tbdPatch=%d\n", p.tbdPatch); }
+    if (p.PlayMovie)      { fwprintf(f, L"PlayMovie=0x%08x\n",      p.PlayMovie);      fwprintf(f, L"pmPatch=%d\n", p.pmPatch); }
+    if (p.VQCallBack)     { fwprintf(f, L"VQCallBack=0x%08x\n",     p.VQCallBack);     fwprintf(f, L"vqPatch=%d\n", p.vqPatch); }
+    if (p.VQPalettePtr)    fwprintf(f, L"VQPalettePtr=0x%08x\n",    p.VQPalettePtr);
     fclose(f);
     return true;
 }

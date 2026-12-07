@@ -31,6 +31,11 @@ struct GameSymbols {
     uint64_t TextButtonDraw;    // TextButtonClass::Draw_Me(bool)
     uint64_t ScreenWidth;       // int global, 320 or 640
     uint64_t ExtractString;     // common/dipthong.cpp::Extract_String(data, id), 0 if unknown
+    uint64_t PlayMovie;         // tiberiandawn/conquer.cpp::Play_Movie(name, theme, clrscrn)
+    uint64_t VQCallBack;        // tiberiandawn/conquer.cpp::VQ_Call_Back(buffer, frame)
+    uint64_t VQPalettePtr;      // address of the uint8_t* VQPalette global, 0 if unknown
+    int      pmPatchSize;       // instruction boundary for Play_Movie hook
+    int      vqPatchSize;       // instruction boundary for VQ_Call_Back hook
     int      ccPatchSize;       // instruction boundary for CC_Draw_Shape hook
     int      spPatchSize;       // instruction boundary for ScorePrintClass ctor hook
     int      bfPatchSize;       // instruction boundary for Build_Frame hook

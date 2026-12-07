@@ -77,6 +77,9 @@ class Mix:
         directory = self._f.read(self.count * 12)
         if len(directory) < self.count * 12:
             raise ValueError("short MIX directory")
+        # MIX member offsets are relative to the first byte after the directory,
+        # not absolute file positions. Remember that base for every read.
+        self.data_start = self._f.tell()
         self.entries = []
         for i in range(self.count):
             h, off, sz = struct.unpack_from("<III", directory, i * 12)
@@ -91,7 +94,7 @@ class Mix:
     def read(self, name):
         for h, off, sz, n in self.entries:
             if n and n.lower() == name.lower():
-                self._f.seek(off)
+                self._f.seek(self.data_start + off)
                 return self._f.read(sz)
         raise KeyError(name)
 
@@ -167,7 +170,7 @@ def main():
                 # like text) without reading large binary assets.
                 labelled_text = name and name.lower().endswith(TEXT_EXT)
                 if sz <= MAX_SCAN and (labelled_text or not name):
-                    m._f.seek(off)
+                    m._f.seek(m.data_start + off)
                     data = m._f.read(sz)
                     sample = data[:4096]
                     printable = sum(32 <= b < 127 or b in (9, 10, 13) for b in sample)

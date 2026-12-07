@@ -58,8 +58,10 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
     int bpPatch = 19, swPatch = 19, cwPatch = 0, bgPatch = 0;
     // True-fix hooks from the launcher's universal profile file.
     uint64_t es = 0, cc = 0, mr = 0, hr = 0, sp = 0, bf = 0, tb = 0, tbd = 0, frh = 0;
+    uint64_t pm = 0, vq = 0, vqpal = 0;
     int esPatch = 0, ccPatch = 0, mrPatch = 0, hrPatch = 0;
     int spPatch = 0, bfPatch = 0, tbPatch = 0, tbdPatch = 0;
+    int pmPatch = 0, vqPatch = 0;
     // -1 = full-length patch (MSVC StringPixelWidth has no RIP-relative op in
     // its prolog). >=0 = stop before that offset and use the 12-byte jump
     // (GCC's SW has a RIP-relative mov at +12). NEVER leave this at 0: the
@@ -107,6 +109,11 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
         else if (!strcmp(p, "tbPatch"))       { tbPatch = (int)v; }
         else if (!strcmp(p, "TextButtonDraw")){ tbd = v; }
         else if (!strcmp(p, "tbdPatch"))      { tbdPatch = (int)v; }
+        else if (!strcmp(p, "PlayMovie"))     { pm = v; }
+        else if (!strcmp(p, "pmPatch"))       { pmPatch = (int)v; }
+        else if (!strcmp(p, "VQCallBack"))    { vq = v; }
+        else if (!strcmp(p, "vqPatch"))       { vqPatch = (int)v; }
+        else if (!strcmp(p, "VQPalettePtr"))  { vqpal = v; }
     }
     fclose(f);
 
@@ -136,6 +143,9 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
     out.BuildFrame      = bf  ? moduleBase + bf  : 0;  out.bfPatchSize      = bfPatch;
     out.TextButtonCtor  = tb  ? moduleBase + tb  : 0;  out.tbPatchSize      = tbPatch;
     out.TextButtonDraw  = tbd ? moduleBase + tbd : 0;  out.tbdPatchSize     = tbdPatch;
+    out.PlayMovie       = pm  ? moduleBase + pm  : 0;  out.pmPatchSize      = pmPatch;
+    out.VQCallBack      = vq  ? moduleBase + vq  : 0;  out.vqPatchSize      = vqPatch;
+    out.VQPalettePtr    = vqpal ? moduleBase + vqpal : 0;
     out.profile = 8; // external profile file
     // External profiles never carry the hand-verified TD map-caption layout.
     out.tdMapLayoutValid = false;
@@ -181,6 +191,9 @@ struct Profile {
     uint64_t tbCtor, tbDraw, screenW;
     int tbPatch, tbdPatch;
     uint8_t tbCtorSig[8], tbDrawSig[8];
+    // FMV subtitle hooks and the VQA palette pointer global.
+    uint64_t pm, vq, vqpal;
+    int pmPatch, vqPatch;
 };
 
 
@@ -208,7 +221,8 @@ static const Profile kProfiles[] = {
      {0x48,0x89,0x5C,0x24,0x20,0x55,0x56,0x57},
      0x9e8b0, 0x9ea30, 0x11fd10, 15, 15,
      {0x48,0x89,0x5C,0x24,0x10,0x48,0x89,0x6C},
-     {0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74}},
+     {0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74},
+     0x37620, 0x38360, 0x36ef0, 18, 15},
 
 };
 
@@ -339,6 +353,15 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
         out.bfPatchSize = p.bfPatch;
         out.TextButtonCtor = (p.tbCtor && MatchesSig(base + p.tbCtor, p.tbCtorSig)) ? moduleBase + p.tbCtor : 0;
         out.TextButtonDraw = (p.tbDraw && MatchesSig(base + p.tbDraw, p.tbDrawSig)) ? moduleBase + p.tbDraw : 0;
+        { // FMV hooks: verify the first 8 bytes before patching, like the other detours.
+            static const uint8_t pmSig[8] = {0x40,0x53,0x55,0x57,0x48,0x81,0xec,0x40};
+            static const uint8_t vqSig[8] = {0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b};
+            out.PlayMovie  = (p.pm && MatchesSig(base + p.pm, pmSig)) ? moduleBase + p.pm : 0;
+            out.VQCallBack = (p.vq && MatchesSig(base + p.vq, vqSig)) ? moduleBase + p.vq : 0;
+        }
+        out.pmPatchSize = p.pmPatch;
+        out.vqPatchSize = p.vqPatch;
+        out.VQPalettePtr = p.vqpal ? moduleBase + p.vqpal : 0;
         out.ScreenWidth = p.screenW ? moduleBase + p.screenW : 0;
         out.tbPatchSize = p.tbPatch;
         out.tbdPatchSize = p.tbdPatch;
@@ -471,7 +494,8 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
     out.swPatchSize = swPatch;
     out.swRipDispOffset = swRip;
     // Signature-discovered true-fix hooks (0 = disabled). Map indices to the
-    // kTdFixSignatures order: 0 es,1 cc,2 mr,3 hr,4 frh,5 sp,6 bf,7 tb,8 tbd.
+    // kTdFixSignatures order: 0 es,1 cc,2 mr,3 hr,4 frh,5 sp,6 bf,7 tb,8 tbd,
+    // 9 PlayMovie,10 VQCallBack.
     auto fixAddr = [&](int k) -> uint64_t { return fixRva[k] ? moduleBase + fixRva[k] : 0; };
     out.ExtractString  = fixAddr(0); out.extractPatchSize = fixPatch[0];
     out.CcDrawShape    = fixAddr(1); out.ccPatchSize      = fixPatch[1];
@@ -482,6 +506,9 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
     out.BuildFrame     = fixAddr(6); out.bfPatchSize      = fixPatch[6];
     out.TextButtonCtor = fixAddr(7); out.tbPatchSize      = fixPatch[7];
     out.TextButtonDraw = fixAddr(8); out.tbdPatchSize     = fixPatch[8];
+    out.PlayMovie      = fixAddr(9); out.pmPatchSize      = fixPatch[9];
+    out.VQCallBack     = fixAddr(10); out.vqPatchSize     = fixPatch[10];
+    // VQPalettePtr is a data global; signature scan does not guess it.
     // Signature scan never enables the hand-verified TD map-caption layout.
     out.tdMapLayoutValid = false;
     out.profile = 7;

@@ -39,3 +39,17 @@ nod_list.json
 nod_translations.html
 nod_translations_current.html
 td-vanilla-zh-cn-v0.1.0-source.zip
+td-vanilla-zh-cn-v0.1.0-bin.zip
+
+# FMV 语料中间产物（VQA/WAV/SRT、whisper 模型、反汇编、截图）
+work/
+tools/whisper/
+tools/fmv_selftest.png
+*.vqa
+*.wav
+*.srt
+*.disasm.txt
+*.dmp
+i18n_inject/engine/test_fmv.cpp
+i18n_inject/engine/test_fmv.exe
+

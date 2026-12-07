@@ -68,6 +68,29 @@ struct Subtitle
 std::vector<Subtitle> g_subtitles;
 std::string g_subtitle_current;
 
+struct FrameSubtitle
+{
+    int start;
+    int end;
+    std::string text;
+};
+std::unordered_map<std::string, std::vector<FrameSubtitle> > g_fmvTable;
+std::string g_fmvCurrentMovie;
+std::string g_fmvCurrentText;
+
+static std::string NormalizeMovieName(const char* name)
+{
+    if (!name || !*name) return std::string();
+    std::string s(name);
+    size_t slash = s.find_last_of("/\\");
+    if (slash != std::string::npos) s.erase(0, slash + 1);
+    size_t dot = s.find_last_of('.');
+    if (dot != std::string::npos) s.erase(dot);
+    for (size_t i = 0; i < s.size(); ++i)
+        s[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
+    return s;
+}
+
 /*
 **	Ink override. -1 means "let Buffer_Print work the colour out of the ramp";
 **	anything else is the palette index a one bit CJK glyph must be painted in.
@@ -603,6 +626,10 @@ bool TryInitFrom(const std::string& dir, std::string& used_dir)
     if (FileExists(slash + "zh-cn.tsv")) {
         LoadTsv(slash + "zh-cn.tsv", NS_TD, g_by_text);
     }
+    // FMV subtitles are optional: an absent table simply disables them.
+    if (FileExists(slash + "fmv_zh-cn.tsv")) {
+        LoadFmvTable(slash + "fmv_zh-cn.tsv");
+    }
     used_dir = dir;
     g_active = true;
     if (getenv("VC_I18N_PROBE")) {
@@ -705,6 +732,9 @@ void Shutdown()
     g_by_id[1].clear();
     g_by_text.clear();
     ClearSubtitles();
+    g_fmvTable.clear();
+    g_fmvCurrentMovie.clear();
+    g_fmvCurrentText.clear();
 }
 
 std::string ToU8(const std::u32string& u32)
@@ -1263,6 +1293,72 @@ void ClearSubtitles()
 {
     g_subtitles.clear();
     g_subtitle_current.clear();
+}
+
+bool LoadFmvTable(const std::string& path)
+{
+    std::ifstream fi(path.c_str(), std::ios::binary);
+    if (!fi) return false;
+    g_fmvTable.clear();
+    g_fmvCurrentMovie.clear();
+    g_fmvCurrentText.clear();
+
+    std::string line;
+    while (std::getline(fi, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
+        if (line.empty() || line[0] == '#') continue;
+        std::string field[6];
+        std::stringstream ss(line);
+        for (int i = 0; i < 6; ++i) {
+            if (!std::getline(ss, field[i], '\t')) field[i].clear();
+        }
+        if (field[0] == "movie") continue;
+        const std::string movie = NormalizeMovieName(field[0].c_str());
+        if (movie.empty() || field[5].empty()) continue;
+
+        std::string text = field[5];
+        for (size_t p = 0; (p = text.find("\\n", p)) != std::string::npos; p += 1) {
+            text.replace(p, 2, "\n");
+        }
+        FrameSubtitle sub;
+        sub.start = std::atoi(field[1].c_str());
+        sub.end = std::atoi(field[2].c_str());
+        sub.text = text;
+        if (sub.end <= sub.start) continue;
+        g_fmvTable[movie].push_back(sub);
+    }
+    return !g_fmvTable.empty();
+}
+
+bool LoadFmvMovie(const char* vqa_filename)
+{
+    g_fmvCurrentMovie = NormalizeMovieName(vqa_filename);
+    g_fmvCurrentText.clear();
+    if (g_fmvCurrentMovie.empty()) return false;
+    return g_fmvTable.find(g_fmvCurrentMovie) != g_fmvTable.end();
+}
+
+const char* FmvSubtitleAt(int frame)
+{
+    g_fmvCurrentText.clear();
+    if (g_fmvCurrentMovie.empty()) return "";
+    std::unordered_map<std::string, std::vector<FrameSubtitle> >::const_iterator it =
+        g_fmvTable.find(g_fmvCurrentMovie);
+    if (it == g_fmvTable.end()) return "";
+    for (size_t i = 0; i < it->second.size(); ++i) {
+        const FrameSubtitle& s = it->second[i];
+        if (frame >= s.start && frame < s.end) {
+            g_fmvCurrentText = s.text;
+            break;
+        }
+    }
+    return g_fmvCurrentText.c_str();
+}
+
+void ClearFmvMovie()
+{
+    g_fmvCurrentMovie.clear();
+    g_fmvCurrentText.clear();
 }
 
 size_t TableSize()
