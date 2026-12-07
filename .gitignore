@@ -1,0 +1,40 @@
+# 调试截图与中间产物
+*.png
+*.jpg
+*.bmp
+*.ppm
+*.rgb
+*.gif
+*.txt.out
+verify_reload_out.txt
+verify_reload_out2.txt
+
+# 构建缓存
+build/
+*.obj
+*.res
+
+# 备份与提取中间数据
+backup/
+extracted_text/
+*.log
+
+# 旧表（已合并到 assets/zh-cn/zh-cn.tsv）
+assets/zh-cn/local.json
+assets/zh-cn/td.tsv
+assets/zh-cn/ui.tsv
+assets/zh-cn/vc.tsv
+
+# 第三方工具与测试程序（非本项目产物）
+tools/xcc/
+launcher/test_universal.*
+launcher/launcher.ico
+
+# 一次性诊断/截图脚本与生成器报告
+/*.py
+/*.ps1
+!/README.md
+nod_list.json
+nod_translations.html
+nod_translations_current.html
+td-vanilla-zh-cn-v0.1.0-source.zip
