@@ -1361,6 +1361,37 @@ void ClearFmvMovie()
     g_fmvCurrentText.clear();
 }
 
+const char* FmvCurrentMovie()
+{
+    return g_fmvCurrentMovie.c_str();
+}
+
+size_t FmvMovieCount()
+{
+    return g_fmvTable.size();
+}
+
+size_t FmvEntryCount(const char* vqa_filename)
+{
+    const std::string name = NormalizeMovieName(vqa_filename);
+    if (name.empty()) return 0;
+    std::unordered_map<std::string, std::vector<FrameSubtitle> >::const_iterator it =
+        g_fmvTable.find(name);
+    return it == g_fmvTable.end() ? 0 : it->second.size();
+}
+
+void FmvMovieRange(const char* vqa_filename, int& first_frame, int& last_frame)
+{
+    first_frame = last_frame = -1;
+    const std::string name = NormalizeMovieName(vqa_filename);
+    if (name.empty()) return;
+    std::unordered_map<std::string, std::vector<FrameSubtitle> >::const_iterator it =
+        g_fmvTable.find(name);
+    if (it == g_fmvTable.end() || it->second.empty()) return;
+    first_frame = it->second.front().start;
+    last_frame = it->second.back().end;
+}
+
 size_t TableSize()
 {
     return g_by_text.size() + g_by_id[0].size() + g_by_id[1].size();

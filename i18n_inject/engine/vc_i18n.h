@@ -164,6 +164,11 @@ bool LoadFmvTable(const std::string& path);
 bool LoadFmvMovie(const char* vqa_filename);
 const char* FmvSubtitleAt(int frame);
 void ClearFmvMovie();
+// Diagnostics used by the FMV trace build (read-only).
+const char* FmvCurrentMovie();
+size_t FmvMovieCount();
+size_t FmvEntryCount(const char* vqa_filename);
+void FmvMovieRange(const char* vqa_filename, int& first_frame, int& last_frame);
 
 // Diagnostics ------------------------------------------------------------
 size_t TableSize();

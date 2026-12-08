@@ -50,6 +50,7 @@ static int  g_lang = 0;              // 0 = 简体中文, 1 = English (界面语
 static bool g_noLangEvent = false;
 static wchar_t g_gameLang[64] = { 0 }; // 游戏内语言包目录名，如 zh-cn
 static std::vector<wchar_t*> g_langPacks; // i18n/ 下可用的语言包目录名
+static bool g_trace = false;         // Trace=1 时开启 FMV 全量诊断追踪（调试用）
 
 // ---- 双语文本表 --------------------------------------------------------
 struct UiText {
@@ -204,6 +205,7 @@ static void LoadConfig() {
 
     GetPrivateProfileStringW(L"Launcher", L"GameLang", L"zh-cn",
                              g_gameLang, 64, g_iniPath);
+    g_trace = GetPrivateProfileIntW(L"Launcher", L"Trace", 0, g_iniPath) != 0;
 }
 
 static void SaveConfig() {
@@ -384,6 +386,9 @@ static InjectResult LaunchInjected(HWND hwnd) {
     char langDirA[MAX_PATH * 2];
     WideCharToMultiByte(CP_ACP, 0, langDirW, -1, langDirA, sizeof(langDirA), nullptr, nullptr);
     SetEnvironmentVariableA("VC_I18N_DIR", langDirA);
+    // 调试模式：Trace=1 时让 DLL 输出 FMV 全量追踪到游戏目录。
+    if (g_trace) SetEnvironmentVariableA("VC_I18N_TRACE", "1");
+    else SetEnvironmentVariableA("VC_I18N_TRACE", nullptr);
 
     STARTUPINFOW si = {}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
