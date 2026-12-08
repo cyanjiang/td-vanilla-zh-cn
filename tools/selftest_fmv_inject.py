@@ -13,9 +13,14 @@ import subprocess
 import sys
 import time
 
-GAME = r"D:\SteamLibrary\steamapps\common\Command & Conquer"
+# Deployment moved off Steam on 2026-12-07. The DLL is no longer deployed as a
+# standalone file -- it is embedded in td_launcher.exe. For this headless
+# harness we inject the freshly built DLL from the project's build directory
+# directly into the game exe, bypassing the launcher.
+GAME = r"D:\Games\RTS\WestWood\C&C95"
 EXE = os.path.join(GAME, "vanillatd.exe")
-DLL = os.path.join(GAME, "vc_i18n_inject.dll")
+DLL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "build", "vc_i18n_inject.dll")
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
