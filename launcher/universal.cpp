@@ -157,6 +157,416 @@ static int InsLen(const unsigned char* p, size_t avail)
     return (int)i < 1 ? 1 : (int)i;
 }
 
+// --- Compiler-agnostic VQA_Play locator (source-level constants) -----------
+// VQA_Play contains the fps division `idiv [handle+0x54]` with a sibling
+// `imul ..., 0x3c`. The `idiv [reg+0x54]` is UNIQUE in .text on both MSVC and
+// MinGW builds. We find it by byte pattern, then attribute it to the enclosing
+// function using the set of E8 rel32 call targets (function entries), which
+// never depends on prologue bytes. Caller count is a soft check (MSVC=3,
+// GCC=2 because GCC folds the GDI/NOD branches).
+struct VqaPlayLoc { uint32_t rva; int patchSize; };
+
+static bool LocateVqaPlayUniversal(const std::vector<unsigned char>& d,
+                                   const std::vector<Section>& secs,
+                                   VqaPlayLoc& outLoc)
+{
+    // helper: .text raw range
+    const Section* text = nullptr;
+    for (const auto& s : secs) if (!strncmp(s.name, ".text", 5)) { text = &s; break; }
+    if (!text) return false;
+    size_t begin = text->rawOff;
+    size_t end = begin + text->rawSize;
+    if (end > d.size()) end = d.size();
+    auto rvaOf = [&](size_t off) -> uint32_t {
+        for (const auto& s : secs)
+            if (off >= s.rawOff && off < s.rawOff + s.rawSize)
+                return s.va + (uint32_t)(off - s.rawOff);
+        return 0;
+    };
+
+    // 1) find idiv [reg+disp8=0x54]: F7 /7 with mod=01 disp8=0x54.
+    //    forms: F7 7C 24 54 (no REX, [rsp+0x54]) or 41 F7 7C 24 54 ([r12+0x54])
+    //    Generalize: [REX] F7 modrm(0x7c|0x74) [SIB] 0x54 ; reg may vary -> modrm&0x38==0x38
+    // Dedupe by the actual F7 opcode offset (p), not the scan start (i):
+    // a REX-prefixed `41 F7 7C 24 54` matches once at i=REX and once at
+    // i=F7 (REX skipped), which would otherwise look like 2 hits.
+    std::vector<size_t> idivOffs;
+    for (size_t i = begin; i + 6 <= end; ++i) {
+        size_t p = i;
+        if ((d[p] & 0xf0) == 0x40) ++p;              // optional REX
+        if (p + 3 >= end || d[p] != 0xF7) continue;
+        unsigned char modrm = d[p+1];
+        if ((modrm & 0x38) != 0x38) continue;         // /7 (idiv)
+        int mod = modrm >> 6, rm = modrm & 7;
+        size_t q = p + 2;
+        if (mod == 1 && rm == 4) { q = p + 3; if (q >= end) continue; } // SIB
+        if (mod == 1 && q < end && d[q] == 0x54) {
+            bool seen = false;
+            for (size_t prev : idivOffs) if (prev == p) { seen = true; break; }
+            if (!seen) idivOffs.push_back(p);
+        }
+    }
+    if (idivOffs.size() != 1) return false;          // ambiguity -> disable
+    uint32_t idivRva = rvaOf(idivOffs[0]);
+
+    // 2) collect function entries from E8 rel32 call targets
+    std::vector<uint32_t> entries;
+    std::vector<uint32_t> callers;
+    for (size_t i = begin; i + 5 <= end; ++i) {
+        if (d[i] != 0xE8) continue;
+        int32_t rel; memcpy(&rel, &d[i+1], 4);
+        int64_t tgt = (int64_t)rvaOf(i) + 5 + rel;
+        if (tgt >= text->va && tgt < (int64_t)text->va + text->vsize) {
+            entries.push_back((uint32_t)tgt);
+            callers.push_back(rvaOf(i));
+        }
+    }
+    uint32_t entry = 0;
+    for (uint32_t e : entries) if (e <= idivRva && e > entry) entry = e;
+    if (!entry) return false;
+
+    // 3) count callers of `entry` (soft check: >= 2)
+    int nc = 0;
+    for (size_t i = begin; i + 5 <= end; ++i) {
+        if (d[i] != 0xE8) continue;
+        int32_t rel; memcpy(&rel, &d[i+1], 4);
+        if ((int64_t)rvaOf(i) + 5 + rel == entry) ++nc;
+    }
+    if (nc < 2) return false;
+
+    // 4) verify sibling `imul ..., 0x3c` between entry and idivRva+0x40:
+    //    imul r32, r/m32, imm8 = 6B /r [disp8] 3C. The imm8 lands at +1..+3
+    //    depending on ModRM/disp (MSVC: 6B C0 3C; GCC: 6B 40 24 3C).
+    uint32_t lo = entry, hi = idivRva + 0x40;
+    bool imulOk = false;
+    for (size_t i = begin; i + 4 <= end; ++i) {
+        uint32_t rva = rvaOf(i);
+        if (rva < lo || rva > hi) continue;
+        if (d[i] == 0x6B && (d[i+1] == 0x3C || d[i+2] == 0x3C || d[i+3] == 0x3C)) {
+            imulOk = true; break;
+        }
+    }
+    if (!imulOk) return false;
+
+    // 5) patch size = instruction-boundary length >= 14, from entry.
+    size_t off = RvaToOff(secs, entry, d);
+    if (!off) return false;
+    int patch = 0, steps = 0;
+    while (patch < 14 && steps++ < 12 && (size_t)(off + patch) < end) {
+        int len = InsLen((const unsigned char*)&d[off + patch], end - off - patch);
+        if (len < 1) return false;
+        patch += len;
+    }
+    if (patch < 14) return false;
+
+    outLoc.rva = entry;
+    outLoc.patchSize = patch;
+    return true;
+}
+
+// --- Compiler-agnostic VQA_Open locator (source-level magic constant) ------
+// VQA_Open validates the VQA file header against the "WVQA" magic 0x41515657:
+//   cmp dword [rsp+disp8], 0x41515657   -> 81 7C 24 ?? 57 56 51 41
+// This compares a source constant and is UNIQUE in .text on both MSVC and GCC
+// builds (disp8 differs: MSVC 0x78, GCC 0x28). Attribute to enclosing function
+// via call-graph entries; derive patch size at an instruction boundary.
+static bool LocateVqaOpenUniversal(const std::vector<unsigned char>& d,
+                                   const std::vector<Section>& secs,
+                                   uint32_t& outRva, int& outPatch)
+{
+    const Section* text = nullptr;
+    for (const auto& s : secs) if (!strncmp(s.name, ".text", 5)) { text = &s; break; }
+    if (!text) return false;
+    size_t begin = text->rawOff, end = begin + text->rawSize;
+    if (end > d.size()) end = d.size();
+    auto rvaOf = [&](size_t off) -> uint32_t {
+        for (const auto& s : secs)
+            if (off >= s.rawOff && off < s.rawOff + s.rawSize)
+                return s.va + (uint32_t)(off - s.rawOff);
+        return 0;
+    };
+
+    // 1) unique `cmp dword [rsp+disp8], 0x41515657` = 81 7C 24 ?? 57 56 51 41
+    std::vector<size_t> hits;
+    for (size_t i = begin; i + 8 <= end; ++i) {
+        if (d[i]!=0x81 || d[i+1]!=0x7C || d[i+2]!=0x24) continue;
+        if (d[i+4]==0x57 && d[i+5]==0x56 && d[i+6]==0x51 && d[i+7]==0x41)
+            hits.push_back(i);
+    }
+    if (hits.size() != 1) return false;
+    uint32_t cmpRva = rvaOf(hits[0]);
+
+    // 2) function entries from E8 rel32, enclosing function = max entry <= cmp
+    uint32_t entry = 0;
+    for (size_t i = begin; i + 5 <= end; ++i) {
+        if (d[i] != 0xE8) continue;
+        int32_t rel; memcpy(&rel, &d[i+1], 4);
+        int64_t tgt = (int64_t)rvaOf(i) + 5 + rel;
+        if (tgt >= text->va && tgt < (int64_t)text->va + text->vsize &&
+            (uint32_t)tgt <= cmpRva && (uint32_t)tgt > entry)
+            entry = (uint32_t)tgt;
+    }
+    if (!entry) return false;
+
+    // 3) cross-check: same function also has `cmp ..., 0x4d524f46` (FORM magic)
+    bool formOk = false;
+    for (size_t i = begin; i + 8 <= end; ++i) {
+        uint32_t rva = rvaOf(i);
+        if (rva < entry || rva > cmpRva + 0x40) continue;
+        if (d[i]==0x81 && d[i+1]==0x7C && d[i+2]==0x24 &&
+            d[i+4]==0x46 && d[i+5]==0x4F && d[i+6]==0x52 && d[i+7]==0x4D) {
+            formOk = true; break;
+        }
+    }
+    if (!formOk) return false;
+
+    // 4) patch size at instruction boundary >= 14
+    size_t off = RvaToOff(secs, entry, d);
+    if (!off) return false;
+    int patch = 0, steps = 0;
+    while (patch < 14 && steps++ < 12 && (size_t)(off + patch) < end) {
+        int len = InsLen((const unsigned char*)&d[off + patch], end - off - patch);
+        if (len < 1) return false;
+        patch += len;
+    }
+    if (patch < 14) return false;
+
+    outRva = entry; outPatch = patch;
+    return true;
+}
+
+// --- Compiler-agnostic Extract_String locator (source-level constant) ------
+// Extract_String(data, id) is the single largest source of untranslated UI
+// text: unit/building names, buttons, score captions all arrive by string id.
+// Its signature table entry is an MSVC-only prolog, so GCC builds lost it.
+// The function has two compiler-stable anchors from the C++ source:
+//   * null/range guard:  test rcx,rcx ; je ; test edx,edx ; js
+//   * the "string >= 4567" InternetTxt branch. MSVC emits
+//     `cmp edx, 4567` (81 fa d7 11 ..), GCC emits `cmp edx, 4566`
+//     (81 fa d6 11 ..) followed by `sub edx, 4567` (81 ea d7 11 ..).
+// Match the guard with the low immediate byte masked, require uniqueness, and
+// derive the detour length at an instruction boundary. Verified: this hits
+// MSVC 0xc3590 and GCC 0xd4b20 exactly.
+static bool LocateExtractStringUniversal(const std::vector<unsigned char>& d,
+                                         const std::vector<Section>& secs,
+                                         uint32_t& outRva, int& outPatch)
+{
+    const Section* text = nullptr;
+    for (const auto& s : secs) if (!strncmp(s.name, ".text", 5)) { text = &s; break; }
+    if (!text) return false;
+    size_t begin = text->rawOff, end = begin + text->rawSize;
+    if (end > d.size()) end = d.size();
+    auto rvaOf = [&](size_t off) -> uint32_t {
+        for (const auto& s : secs)
+            if (off >= s.rawOff && off < s.rawOff + s.rawSize)
+                return s.va + (uint32_t)(off - s.rawOff);
+        return 0;
+    };
+
+    // test rcx,rcx / je ?? / test edx,edx / js ?? / 81 fa/d? 11 00 00
+    // mask byte 4 (je disp), 8 (js disp) and 11 (d6 vs d7 immediate).
+    static const unsigned char pat[] = {
+        0x48,0x85,0xc9,0x74,0x00,0x85,0xd2,0x78,0x00,0x81,0xfa,0x00,0x11,0x00,0x00 };
+    static const unsigned char mask[] = {
+        1,1,1,1,0,1,1,1,0,1,1,0,1,1,1 };
+    const int n = sizeof(pat);
+    size_t found = 0, count = 0;
+    for (size_t i = begin; i + n <= end; ++i) {
+        bool ok = true;
+        for (int k = 0; k < n; ++k) {
+            if (mask[k] && d[i + k] != pat[k]) { ok = false; break; }
+        }
+        if (!ok) continue;
+        // immediate low byte must be the 4566/4567 pair
+        if (d[i + 11] != 0xd6 && d[i + 11] != 0xd7) continue;
+        if (++count == 1) found = i;
+        if (count > 1) return false;
+    }
+    if (count != 1) return false;
+    uint32_t rva = rvaOf(found);
+
+    // verify the source constant 0x11d7 appears inside this function body
+    // (MSVC: cmp edx,4567; GCC: sub edx,4567).
+    bool constantOk = false;
+    for (size_t i = found; i + 6 <= end && i - found < 0x80; ++i) {
+        if (d[i] == 0x81 && (d[i+1] == 0xea || d[i+1] == 0xfa) &&
+            d[i+2] == 0xd7 && d[i+3] == 0x11 && d[i+4] == 0 && d[i+5] == 0) {
+            constantOk = true; break;
+        }
+    }
+    if (!constantOk) return false;
+
+    // patch length at an instruction boundary, >= 14, stop before any
+    // RIP-relative operand (none in this prolog).
+    int patch = 0, steps = 0;
+    while (patch < 14 && steps++ < 12 && (size_t)(found + patch) < end) {
+        int len = InsLen((const unsigned char*)&d[found + patch], end - found - patch);
+        if (len < 1) return false;
+        patch += len;
+    }
+    if (patch < 14) return false;
+
+    outRva = rva; outPatch = patch;
+    return true;
+}
+
+// --- Compiler-agnostic Hires_Retrieve locator ------------------------------
+// The 640x400 sidebar loads its three command plates with literal filenames
+// "REPAIR.SHP" / "SELL.SHP" / "MAP.SHP", all embedded in the exe's .rdata.
+// The code that installs those buttons passes each literal to Hires_Retrieve
+// with `lea rcx,[rip+disp32]` followed shortly by `call rel32`. Both the
+// string literals and the call graph survive compiler changes, so this finds
+// the retrieve function on MSVC and MinGW builds without any prologue bytes.
+static bool LocateHiresRetrieveUniversal(const std::vector<unsigned char>& d,
+                                         const std::vector<Section>& secs,
+                                         uint32_t& outRva, int& outPatch)
+{
+    static const char* names[] = { "REPAIR.SHP", "SELL.SHP", "MAP.SHP" };
+    const Section* text = nullptr;
+    for (const auto& s : secs) if (!strncmp(s.name, ".text", 5)) { text = &s; break; }
+    if (!text) return false;
+
+    uint32_t votes[3] = { 0, 0, 0 };
+    auto rvaOf = [&](size_t fileOff) -> uint32_t {
+        for (const auto& s : secs)
+            if (fileOff >= s.rawOff && fileOff < s.rawOff + s.rawSize)
+                return s.va + (uint32_t)(fileOff - s.rawOff);
+        return 0;
+    };
+
+    for (int k = 0; k < 3; ++k) {
+        char pat[16];
+        _snprintf_s(pat, sizeof(pat), _TRUNCATE, "%s", names[k]);
+        size_t len = strlen(pat);
+        size_t off = FindDataSig(d, secs, (const unsigned char*)pat, len);
+        if (!off) continue;
+        uint32_t strRva = rvaOf(off);
+        if (!strRva) continue;
+        size_t begin = text->rawOff, end = begin + text->rawSize;
+        if (end > d.size()) end = d.size();
+        for (size_t i = begin; i + 7 <= end; ++i) {
+            // lea rcx,[rip+disp32] = 48 8d 0d disp32
+            if (d[i] != 0x48 || d[i+1] != 0x8d || d[i+2] != 0x0d) continue;
+            int32_t disp;
+            memcpy(&disp, &d[i+3], 4);
+            uint32_t insRva = rvaOf(i);
+            if (insRva + 7 + (int64_t)disp != strRva) continue;
+            // The call follows within 32 bytes on both compilers.
+            for (size_t j = i + 7; j + 5 <= end && j <= i + 40; ++j) {
+                if (d[j] != 0xe8) continue;
+                int32_t rel;
+                memcpy(&rel, &d[j+1], 4);
+                uint32_t target = rvaOf(j) + 5 + (int64_t)rel;
+                if (target >= text->va && target < text->va + text->vsize) {
+                    votes[k] = target;
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    // Require at least two of the three buttons to agree on the same callee.
+    uint32_t best = 0; int count = 0;
+    for (int k = 0; k < 3; ++k) {
+        if (!votes[k]) continue;
+        int n = 0;
+        for (int m = 0; m < 3; ++m) if (votes[m] == votes[k]) ++n;
+        if (n > count) { count = n; best = votes[k]; }
+    }
+    if (count < 2 || !best) return false;
+
+    size_t off = RvaToOff(secs, best, d);
+    if (!off) return false;
+    int patch = 0, steps = 0;
+    while (patch < 14 && steps++ < 12 && off + (size_t)patch < d.size()) {
+        int len = InsLen(&d[off + patch], d.size() - off - patch);
+        if (len < 1) return false;
+        patch += len;
+    }
+    if (patch < 14) return false;
+    outRva = best;
+    outPatch = patch;
+    return true;
+}
+
+// --- Compiler-agnostic Briefing text-block reader locator -----------------
+// Mission briefings are read as a whole text block from MISSION.INI with
+// INIClass::Get_TextBlock(ini, "Briefing", buffer, 512). The literal "Briefing"
+// lives in .rdata and the caller reaches it with `lea rdx,[rip+disp32]` followed
+// by `call rel32`. Both survive compiler changes, so this finds the reader on
+// MSVC and MinGW builds without any prologue bytes. Hooking there lets us
+// translate the entire briefing before the byte-wise typewriter sees it.
+static bool LocateBriefingReaderUniversal(const std::vector<unsigned char>& d,
+                                          const std::vector<Section>& secs,
+                                          uint32_t& outRva, int& outPatch)
+{
+    const Section* text = nullptr;
+    for (const auto& s : secs) if (!strncmp(s.name, ".text", 5)) { text = &s; break; }
+    if (!text) return false;
+    auto rvaOf = [&](size_t off) -> uint32_t {
+        for (const auto& s : secs)
+            if (off >= s.rawOff && off < s.rawOff + s.rawSize)
+                return s.va + (uint32_t)(off - s.rawOff);
+        return 0;
+    };
+
+    // Find "Briefing\0" in read-only data. There may be several occurrences
+    // ("Briefing" section key, "GDI Briefings" heading, ...); collect them all.
+    static const unsigned char key[] = { 'B','r','i','e','f','i','n','g',0 };
+    std::vector<uint32_t> keyRvas;
+    for (size_t off = 0; off + sizeof(key) <= d.size(); ++off) {
+        if (memcmp(&d[off], key, sizeof(key))) continue;
+        uint32_t r = rvaOf(off);
+        if (r) keyRvas.push_back(r);
+    }
+    if (keyRvas.empty()) return false;
+
+    size_t begin = text->rawOff, end = begin + text->rawSize;
+    if (end > d.size()) end = d.size();
+    std::vector<uint32_t> targets;
+    for (uint32_t kr : keyRvas) {
+        for (size_t i = begin; i + 7 <= end; ++i) {
+            // lea rdx,[rip+disp32] = 48 8d 15 disp32
+            if (d[i] != 0x48 || d[i+1] != 0x8d || d[i+2] != 0x15) continue;
+            int32_t disp;
+            memcpy(&disp, &d[i+3], 4);
+            if ((int64_t)rvaOf(i) + 7 + disp != (int64_t)kr) continue;
+            // Get_TextBlock is called within a few instructions after the lea.
+            for (size_t j = i + 7; j + 5 <= end && j <= i + 48; ++j) {
+                if (d[j] != 0xe8) continue;
+                int32_t rel;
+                memcpy(&rel, &d[j+1], 4);
+                uint32_t target = rvaOf(j) + 5 + (int64_t)rel;
+                if (target >= text->va && target < text->va + text->vsize)
+                    targets.push_back(target);
+                break;
+            }
+        }
+    }
+    // Require at least one call and a single distinct callee (two call sites
+    // in Read_Mission_File both hit Get_TextBlock).
+    uint32_t best = 0; int distinct = 0;
+    for (size_t i = 0; i < targets.size(); ++i) {
+        bool dup = false;
+        for (size_t j = 0; j < i; ++j) if (targets[j] == targets[i]) { dup = true; break; }
+        if (!dup) { ++distinct; best = targets[i]; }
+    }
+    if (targets.empty() || distinct != 1) return false;
+
+    size_t off = RvaToOff(secs, best, d);
+    if (!off) return false;
+    int patch = 0, steps = 0;
+    while (patch < 14 && steps++ < 12 && off + (size_t)patch < d.size()) {
+        int len = InsLen(&d[off + patch], d.size() - off - patch);
+        if (len < 1) return false;
+        patch += len;
+    }
+    if (patch < 14) return false;
+    outRva = best;
+    outPatch = patch;
+    return true;
+}
+
 bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
 {
     std::vector<unsigned char> d;
@@ -329,7 +739,7 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
     //    the symbol at 0 (disabled), which the DLL handles safely.
     for (int i = 0; i < kTdFixSignatureCount; ++i) {
         const TdFixSignature& f = kTdFixSignatures[i];
-        size_t off = UniqueSigInText(d, secs, f.sig, sizeof(f.sig));
+        size_t off = UniqueSigInText(d, secs, f.sig, f.sigLen);
         if (!off) continue;
         uint32_t rva = rvaOf(off);
         if (!rva) continue;
@@ -346,15 +756,84 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
             case 8: out.TextButtonDraw = rva; out.tbdPatch = patch; break;
             case 9: out.PlayMovie      = rva; out.pmPatch   = patch; break;
             case 10: out.VQCallBack    = rva; out.vqPatch   = patch; break;
+            case 11: out.VQAOpen       = rva; out.vqaOpenPatch = patch; break;
+            case 12: out.VQAPlay       = rva; out.vqaPlayPatch = patch; break;
         }
     }
 
-    // 7) VQPalette pointer global. VQA_Flag_To_Set_Palette stores the new
-    //    palette pointer with `mov [rip+disp32], rcx`, immediately followed by
-    //    stores to VQNumBytes/VQSlowpal/VQPaletteChange. Resolve the RIP-relative
-    //    target and accept it only when exactly one candidate lands in .data.
+    // 6b) Compiler-agnostic VQA_Play: source-constant locator. Overrides the
+    //     prolog-signature result when found; on GCC (where MSVC prologs never
+    //     match) this is the only path that recovers the FMV subtitle hook.
     {
-        static const unsigned char vpSig[3] = {0x48, 0x89, 0x0d};
+        VqaPlayLoc loc = {};
+        if (LocateVqaPlayUniversal(d, secs, loc)) {
+            out.VQAPlay = loc.rva;
+            out.vqaPlayPatch = loc.patchSize;
+        }
+    }
+    // 6c) Compiler-agnostic VQA_Open: source-magic locator. Overrides the
+    //     prolog-signature result when found. On GCC the WVQA/FORM header
+    //     checks are the only stable anchor for this hook.
+    {
+        uint32_t rva = 0; int patch = 0;
+        if (LocateVqaOpenUniversal(d, secs, rva, patch)) {
+            out.VQAOpen = rva;
+            out.vqaOpenPatch = patch;
+        }
+    }
+
+    // 6d) Compiler-agnostic Extract_String: id-based UI translation. The
+    //     MSVC prolog signature in kTdFixSignatures never matches GCC, so on
+    //     GCC builds the position-independent source-constant locator is the
+    //     only way to recover this hook.
+    {
+        uint32_t esRva = 0; int esPatch = 0;
+        if (LocateExtractStringUniversal(d, secs, esRva, esPatch)) {
+            out.ExtractString = esRva;
+            out.esPatch = esPatch;
+        }
+    }
+
+    // 6e) Hires_Retrieve: literal sidebar SHP filenames + call graph. This is
+    //     the only hook that can capture the bitmap pointers of the three
+    //     baked-English command buttons (Repair/Sell/Map) on GCC builds.
+    {
+        uint32_t hrRva = 0; int hrPatch = 0;
+        if (LocateHiresRetrieveUniversal(d, secs, hrRva, hrPatch)) {
+            out.HiresRetrieve = hrRva;
+            out.hrPatch = hrPatch;
+        }
+    }
+
+    // 6f) Briefing whole-text-block reader. Hooking this translates the
+    //     mission briefing before the byte-wise typewriter splits it, which
+    //     replaces the MSVC-only BGMessageBox hook on GCC builds.
+    {
+        uint32_t ibRva = 0; int ibPatch = 0;
+        if (LocateBriefingReaderUniversal(d, secs, ibRva, ibPatch)) {
+            out.IniBrief = ibRva;
+            out.ibPatch = ibPatch;
+        }
+    }
+
+    // 7) VQPalette pointer global. VQA_Flag_To_Set_Palette is a tiny setter
+    //    with four RIP-relative stores into VQPalette/VQNumBytes/VQSlowpal/
+    //    VQPaletteChange followed by `ret`. Two compiler layouts exist:
+    //      MSVC: mov [rip],rcx ; mov [rip],edx ; mov [rip],r8b ; mov byte [rip],1 ; ret
+    //      GCC : mov byte [rip],1 ; mov [rip],rcx ; mov [rip],edx ; mov [rip],r8b ; ret
+    //    The palette pointer is the `mov [rip+disp],rcx` store. The target
+    //    global may live in .data (MSVC) or .bss (GCC), so accept both. This
+    //    is the authoritative palette source the game itself renders with;
+    //    guessing a palette by scanning VQABuf picks up the animated frame
+    //    palette and colour tables instead and produces black captions.
+    {
+        auto inDataOrBss = [&](int64_t target) -> bool {
+            for (const auto& ds : secs) {
+                if (strncmp(ds.name, ".data", 5) && strncmp(ds.name, ".bss", 4)) continue;
+                if (target >= (int64_t)ds.va && target < (int64_t)(ds.va + ds.vsize)) return true;
+            }
+            return false;
+        };
         uint32_t candidate = 0;
         int matches = 0;
         for (const auto& s : secs) {
@@ -362,21 +841,28 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
             size_t begin = s.rawOff, end = begin + s.rawSize;
             if (end > d.size()) end = d.size();
             for (size_t i = begin; i + 28 <= end; ++i) {
-                if (memcmp(&d[i], vpSig, 3)) continue;
-                if (d[i + 7] != 0x89 || d[i + 8] != 0x15) continue;
-                // VQA_Flag_To_Set_Palette also stores numbytes (dword),
-                // slowpal (byte) and palette-change (byte), then returns.
-                if (d[i + 13] != 0x44 || d[i + 14] != 0x88 || d[i + 15] != 0x05) continue;
-                if (d[i + 20] != 0xc6 || d[i + 21] != 0x05) continue;
-                if (d[i + 26] != 0x01 || d[i + 27] != 0xc3) continue;
+                // Locate `mov [rip+disp],rcx` (48 89 0d) and test both layouts.
+                if (memcmp(&d[i], "\x48\x89\x0d", 3)) continue;
                 int32_t disp = 0; memcpy(&disp, &d[i + 3], 4);
                 int64_t target = (int64_t)rvaOf(i) + 7 + disp;
-                bool inData = false;
-                for (const auto& ds : secs) {
-                    if (strncmp(ds.name, ".data", 5)) continue;
-                    if (target >= (int64_t)ds.va && target < (int64_t)(ds.va + ds.vsize)) inData = true;
+                if (!inDataOrBss(target)) continue;
+
+                // Layout A (MSVC): after rcx store -> edx, r8b, byte 1, ret.
+                bool msvc = (d[i + 7] == 0x89 && d[i + 8] == 0x15 &&
+                             d[i + 13] == 0x44 && d[i + 14] == 0x88 && d[i + 15] == 0x05 &&
+                             d[i + 20] == 0xc6 && d[i + 21] == 0x05 &&
+                             d[i + 26] == 0x01 && d[i + 27] == 0xc3);
+                // Layout B (GCC): byte 1 first, then rcx store here, edx, r8b, ret.
+                // [i-7 .. i-1] = c6 05 xx xx xx xx 01  (7 bytes before rcx store)
+                bool gcc = false;
+                if (i >= 7) {
+                    size_t j = i - 7;
+                    gcc = (d[j] == 0xc6 && d[j + 1] == 0x05 && d[j + 6] == 0x01 &&
+                           d[i + 7] == 0x89 && d[i + 8] == 0x15 &&
+                           d[i + 13] == 0x44 && d[i + 14] == 0x88 && d[i + 15] == 0x05 &&
+                           d[i + 20] == 0xc3);
                 }
-                if (!inData) continue;
+                if (!msvc && !gcc) continue;
                 candidate = (uint32_t)target;
                 ++matches;
             }
@@ -422,6 +908,7 @@ bool WriteProfileFile(const wchar_t* dir, const UniversalProfile& p)
     if (p.CcDrawShape)    { fwprintf(f, L"CcDrawShape=0x%08x\n",    p.CcDrawShape);    fwprintf(f, L"ccPatch=%d\n", p.ccPatch); }
     if (p.MixRetrieve)    { fwprintf(f, L"MixRetrieve=0x%08x\n",    p.MixRetrieve);    fwprintf(f, L"mrPatch=%d\n", p.mrPatch); }
     if (p.HiresRetrieve)  { fwprintf(f, L"HiresRetrieve=0x%08x\n",  p.HiresRetrieve);  fwprintf(f, L"hrPatch=%d\n", p.hrPatch); }
+    if (p.IniBrief)       { fwprintf(f, L"IniBrief=0x%08x\n",       p.IniBrief);       fwprintf(f, L"ibPatch=%d\n", p.ibPatch); }
     if (p.FrameHeight)      fwprintf(f, L"FrameHeight=0x%08x\n",      p.FrameHeight);
     if (p.ScorePrintCtor) { fwprintf(f, L"ScorePrintCtor=0x%08x\n", p.ScorePrintCtor); fwprintf(f, L"spPatch=%d\n", p.spPatch); }
     if (p.BuildFrame)     { fwprintf(f, L"BuildFrame=0x%08x\n",     p.BuildFrame);     fwprintf(f, L"bfPatch=%d\n", p.bfPatch); }
@@ -430,6 +917,8 @@ bool WriteProfileFile(const wchar_t* dir, const UniversalProfile& p)
     if (p.PlayMovie)      { fwprintf(f, L"PlayMovie=0x%08x\n",      p.PlayMovie);      fwprintf(f, L"pmPatch=%d\n", p.pmPatch); }
     if (p.VQCallBack)     { fwprintf(f, L"VQCallBack=0x%08x\n",     p.VQCallBack);     fwprintf(f, L"vqPatch=%d\n", p.vqPatch); }
     if (p.VQPalettePtr)    fwprintf(f, L"VQPalettePtr=0x%08x\n",    p.VQPalettePtr);
+    if (p.VQAOpen)        { fwprintf(f, L"VQAOpen=0x%08x\n",        p.VQAOpen);        fwprintf(f, L"vqaOpenPatch=%d\n", p.vqaOpenPatch); }
+    if (p.VQAPlay)        { fwprintf(f, L"VQAPlay=0x%08x\n",        p.VQAPlay);        fwprintf(f, L"vqaPlayPatch=%d\n", p.vqaPlayPatch); }
     fclose(f);
     return true;
 }

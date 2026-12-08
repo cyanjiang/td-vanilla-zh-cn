@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <vector>
 #include "universal.h"
+#include "fontgen.h"
 
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -15,7 +16,7 @@
 #pragma comment(lib, "ole32.lib")
 
 static const int WIN_W = 540;
-static const int WIN_H = 470;
+static const int WIN_H = 502;
 
 static const int ID_TITLE  = 1001;
 static const int ID_SUB    = 1002;
@@ -29,6 +30,10 @@ static const int ID_LABEL_LANG = 1009;
 static const int ID_COMBO_LANG = 1010;
 static const int ID_LABEL_GAME = 1011;
 static const int ID_COMBO_GAME = 1012;
+static const int ID_LABEL_FONT = 1013;
+static const int ID_COMBO_FONT = 1014;
+static const int ID_GEN_FONT   = 1015;
+static const int ID_FONT_HINT  = 1016;
 static const int ID_BIG    = 2001;
 static const int ID_EN     = 2002;
 static const int ID_HELP   = 2003;
@@ -51,6 +56,17 @@ static bool g_noLangEvent = false;
 static wchar_t g_gameLang[64] = { 0 }; // 游戏内语言包目录名，如 zh-cn
 static std::vector<wchar_t*> g_langPacks; // i18n/ 下可用的语言包目录名
 static bool g_trace = false;         // Trace=1 时开启 FMV 全量诊断追踪（调试用）
+static int  g_fmvOutline = 0;        // FmvOutline=1 恢复字幕黑边，默认 0 无黑边
+static wchar_t g_fontChoice[512] = { 0 }; // 字库字体下拉框当前文本
+
+// 字库字体预设，顺序与 fontgen 默认优先级一致：simsun → simhei → msyh → arial。
+struct FontPreset { const wchar_t* label; const wchar_t* path; };
+static const FontPreset kFontPresets[] = {
+    { L"SimSun (宋体)", L"C:\\Windows\\Fonts\\simsun.ttc" },
+    { L"SimHei (黑体)", L"C:\\Windows\\Fonts\\simhei.ttf" },
+    { L"Microsoft YaHei (微软雅黑)", L"C:\\Windows\\Fonts\\msyh.ttc" },
+    { L"Arial", L"C:\\Windows\\Fonts\\arial.ttf" },
+};
 
 // ---- 双语文本表 --------------------------------------------------------
 struct UiText {
@@ -86,6 +102,13 @@ struct UiText {
     const wchar_t* errThreadFmt;
     const wchar_t* errLoad;
     const wchar_t* msgLaunched;
+    const wchar_t* labelFont;
+    const wchar_t* btnGenFont;
+    const wchar_t* fontAuto;
+    const wchar_t* fontHint;
+    const wchar_t* fontTitle;
+    const wchar_t* errFontMissing;
+    const wchar_t* msgFontDoneFmt;
 };
 
 static const UiText kZh = {
@@ -120,7 +143,14 @@ static const UiText kZh = {
     L"注入失败：WriteProcessMemory %lu",
     L"注入失败：CreateRemoteThread %lu",
     L"游戏进程无法加载内嵌的汉化 DLL。",
-    L"游戏已启动（已注入汉化）"
+    L"游戏已启动（已注入汉化）",
+    L"字库字体：",
+    L"生成字库",
+    L"自动（宋体→黑体→雅黑→Arial）",
+    L"可下拉选择，也可直接输入 .ttf / .ttc 路径",
+    L"字体生成",
+    L"找不到该 TTF 文件。\n请从下拉框选择，或输入完整的 .ttf / .ttc 路径。",
+    L"字库已按原样恢复：%d 个字体，%d 个码点。\n笔画与大小沿用基准字库，仅补入译文新增的字；原字库已备份。"
 };
 
 static const UiText kEn = {
@@ -155,10 +185,25 @@ static const UiText kEn = {
     L"Injection failed: WriteProcessMemory %lu",
     L"Injection failed: CreateRemoteThread %lu",
     L"The game process could not load the language DLL.",
-    L"Game started (Chinese patch injected)"
+    L"Game started (Chinese patch injected)",
+    L"Font TTF:",
+    L"Rebuild Fonts",
+    L"Auto (SimSun -> SimHei -> YaHei -> Arial)",
+    L"Pick a preset, or type a .ttf / .ttc path",
+    L"Font Generation",
+    L"TTF file not found.\nPick one from the list, or type a full .ttf / .ttc path.",
+    L"Fonts restored from reference: %d files, %d code points.\nStroke and size kept from the reference fonts; only new characters were added."
 };
 
 static const UiText& T() { return g_lang == 0 ? kZh : kEn; }
+
+// 字体自动补全失败时只提示，不阻断游戏启动（详情写入 fontgen.log）。
+static const wchar_t* FontWarnText()
+{
+    return g_lang == 0
+        ? L"字体自动补全失败，部分文字可能显示为方块。\n详情见 i18n\\<语言包>\\fontgen.log。"
+        : L"Font auto-generation failed; some characters may show as boxes.\nSee i18n\\<pack>\\fontgen.log.";
+}
 
 static HFONT MakeFont(int pt, int weight, const wchar_t* face) {
     HDC dc = GetDC(nullptr);
@@ -206,6 +251,29 @@ static void LoadConfig() {
     GetPrivateProfileStringW(L"Launcher", L"GameLang", L"zh-cn",
                              g_gameLang, 64, g_iniPath);
     g_trace = GetPrivateProfileIntW(L"Launcher", L"Trace", 0, g_iniPath) != 0;
+    g_fmvOutline = GetPrivateProfileIntW(L"Launcher", L"FmvOutline", 0, g_iniPath) ? 1 : 0;
+
+    GetPrivateProfileStringW(L"Launcher", L"FontUiChoice", L"",
+                             g_fontChoice, 512, g_iniPath);
+    if (!g_fontChoice[0]) {
+        // 旧配置没有界面选择项：从 FontTtf 反推，没有则默认宋体。
+        wchar_t iniTtf[512] = { 0 };
+        GetPrivateProfileStringW(L"Launcher", L"FontTtf", L"",
+                                 iniTtf, 512, g_iniPath);
+        if (!iniTtf[0]) {
+            wcscpy_s(g_fontChoice, 512, kFontPresets[0].label);
+        } else {
+            bool matched = false;
+            for (const FontPreset& p : kFontPresets) {
+                if (!_wcsicmp(p.path, iniTtf)) {
+                    wcscpy_s(g_fontChoice, 512, p.label);
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) wcscpy_s(g_fontChoice, 512, iniTtf);
+        }
+    }
 }
 
 static void SaveConfig() {
@@ -213,6 +281,51 @@ static void SaveConfig() {
     WritePrivateProfileStringW(L"Launcher", L"Language",
                                g_lang ? L"1" : L"0", g_iniPath);
     WritePrivateProfileStringW(L"Launcher", L"GameLang", g_gameLang, g_iniPath);
+    WritePrivateProfileStringW(L"Launcher", L"FontUiChoice", g_fontChoice, g_iniPath);
+}
+
+// 把下拉框文本解析成字体文件路径列表（写入 ini 的 FontTtf）。
+// 返回 false 时 out 保留原始输入，便于提示用户。空 out 表示"自动"模式。
+static bool ResolveFontChoice(const wchar_t* text, wchar_t* out, DWORD n)
+{
+    out[0] = 0;
+    if (!text || !*text) return true; // 空 = 自动
+    if (!_wcsicmp(text, kZh.fontAuto) || !_wcsicmp(text, kEn.fontAuto)) return true;
+
+    for (const FontPreset& p : kFontPresets) {
+        if (!_wcsicmp(text, p.label)) {
+            wcscpy_s(out, n, p.path);
+            return true;
+        }
+    }
+    // 用户直接输入路径
+    if (wcschr(text, L'\\') || wcschr(text, L'/')) {
+        wcscpy_s(out, n, text);
+        return GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES;
+    }
+    // 用户输入文件名（simsun / simsun.ttc 等）
+    wchar_t cand[MAX_PATH];
+    const wchar_t* suffixes[] = { L"", L".ttf", L".ttc", nullptr };
+    for (int i = 0; suffixes[i]; ++i) {
+        swprintf_s(cand, MAX_PATH, L"C:\\Windows\\Fonts\\%s%s", text, suffixes[i]);
+        if (GetFileAttributesW(cand) != INVALID_FILE_ATTRIBUTES) {
+            wcscpy_s(out, n, cand);
+            return true;
+        }
+    }
+    wcscpy_s(out, n, text);
+    return false;
+}
+
+// 读取字体下拉框当前文本：优先取选中项（CBS_DROPDOWN 的编辑文本在
+// 某些主题/会话下可能为空），用户手输自定义路径时才回退到编辑框文本。
+static void ReadFontChoice(HWND combo, wchar_t* out, DWORD n)
+{
+    out[0] = 0;
+    int sel = (int)SendMessageW(combo, CB_GETCURSEL, 0, 0);
+    if (sel >= 0)
+        SendMessageW(combo, CB_GETLBTEXT, sel, (LPARAM)out);
+    if (!out[0]) GetWindowTextW(combo, out, n);
 }
 
 // 扫描 <gameDir>\i18n\* 下含 fnt*.ckf 的子目录，作为可选的游戏语言包。
@@ -379,16 +492,28 @@ static InjectResult LaunchInjected(HWND hwnd) {
         }
     }
 
-    // 让子进程加载所选语言包：设置到启动器进程环境，子进程继承。
-    // DLL 用 GetEnvironmentVariableA 读取，因此同时写 ANSI 版本（CP_ACP）。
+    // 自动扫描译文文件并补齐字库缺字（只写语言包目录，不改游戏 exe）。
+    // 扫描结果用签名缓存，第二次启动几乎零开销；失败仅提示，不阻断启动。
     wchar_t langDirW[MAX_PATH];
     swprintf_s(langDirW, MAX_PATH, L"%s\\i18n\\%s", g_gameDir, g_gameLang);
+    {
+        FontGenResult fr = FontGen_Ensure(langDirW, g_iniPath, false);
+        if (fr.ran && !fr.ok) {
+            MessageBoxW(hwnd, FontWarnText(),
+                        g_lang == 0 ? L"字体提示" : L"Font notice",
+                        MB_ICONWARNING | MB_OK);
+        }
+    }
+
+    // 让子进程加载所选语言包：设置到启动器进程环境，子进程继承。
+    // DLL 用 GetEnvironmentVariableA 读取，因此同时写 ANSI 版本（CP_ACP）。
     char langDirA[MAX_PATH * 2];
     WideCharToMultiByte(CP_ACP, 0, langDirW, -1, langDirA, sizeof(langDirA), nullptr, nullptr);
     SetEnvironmentVariableA("VC_I18N_DIR", langDirA);
     // 调试模式：Trace=1 时让 DLL 输出 FMV 全量追踪到游戏目录。
     if (g_trace) SetEnvironmentVariableA("VC_I18N_TRACE", "1");
     else SetEnvironmentVariableA("VC_I18N_TRACE", nullptr);
+    SetEnvironmentVariableA("VC_I18N_FMV_OUTLINE", g_fmvOutline ? "1" : "0");
 
     STARTUPINFOW si = {}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
@@ -480,6 +605,9 @@ static void RefreshUI(HWND hwnd) {
     SetWindowTextW(Child(hwnd, ID_HELP), t.help);
     SetWindowTextW(Child(hwnd, ID_OPEN), t.openDir);
     SetWindowTextW(Child(hwnd, ID_FOOT), t.foot);
+    SetWindowTextW(Child(hwnd, ID_LABEL_FONT), t.labelFont);
+    SetWindowTextW(Child(hwnd, ID_GEN_FONT), t.btnGenFont);
+    SetWindowTextW(Child(hwnd, ID_FONT_HINT), t.fontHint);
 
     // 下拉框项跟随语言，但不要触发 CBN_SELCHANGE 递归
     HWND combo = Child(hwnd, ID_COMBO_LANG);
@@ -502,6 +630,24 @@ static void RefreshUI(HWND hwnd) {
         }
         SendMessageW(gcombo, CB_SETCURSEL, selected, 0);
     }
+
+    // 字库字体下拉框：自动 + 预设 + 用户自定义路径（切语言时保留输入）。
+    HWND fcombo = Child(hwnd, ID_COMBO_FONT);
+    wchar_t keep[512];
+    ReadFontChoice(fcombo, keep, 512);
+    if (!keep[0]) wcscpy_s(keep, 512, g_fontChoice);
+    SendMessageW(fcombo, CB_RESETCONTENT, 0, 0);
+    SendMessageW(fcombo, CB_ADDSTRING, 0, (LPARAM)t.fontAuto);
+    for (const FontPreset& p : kFontPresets)
+        SendMessageW(fcombo, CB_ADDSTRING, 0, (LPARAM)p.label);
+    int fsel = (int)SendMessageW(fcombo, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)keep);
+    if (fsel == CB_ERR && keep[0]) {
+        SendMessageW(fcombo, CB_INSERTSTRING, 0, (LPARAM)keep);
+        fsel = 0;
+    }
+    if (fsel == CB_ERR) fsel = 1; // 默认宋体
+    SendMessageW(fcombo, CB_SETCURSEL, fsel, 0);
+    wcscpy_s(g_fontChoice, 512, keep);
     g_noLangEvent = false;
 
     InvalidateRect(hwnd, nullptr, TRUE);
@@ -536,6 +682,58 @@ static void DoBrowse(HWND hwnd) {
         RefreshUI(hwnd);
     }
     CoTaskMemFree(pidl);
+}
+
+// 按用户选择的 TTF 全量重建当前语言包的字库。
+static void DoGenerateFonts(HWND hwnd) {
+    wchar_t typed[512];
+    ReadFontChoice(Child(hwnd, ID_COMBO_FONT), typed, 512);
+    wchar_t ttf[MAX_PATH];
+    if (!ResolveFontChoice(typed, ttf, MAX_PATH)) {
+        MessageBoxW(hwnd, T().errFontMissing, T().fontTitle, MB_ICONWARNING | MB_OK);
+        return;
+    }
+    wcscpy_s(g_fontChoice, 512, typed);
+
+    // 编辑框里手输的游戏目录也要生效
+    wchar_t typedDir[MAX_PATH];
+    GetWindowTextW(Child(hwnd, ID_EDIT_DIR), typedDir, MAX_PATH);
+    TrimTrailingSlash(typedDir);
+    if (wcscmp(typedDir, g_gameDir) != 0) {
+        wcscpy_s(g_gameDir, MAX_PATH, typedDir);
+        ScanLangPacks();
+        CheckReady();
+    }
+    if (!g_ready || g_langPacks.empty()) {
+        MessageBoxW(hwnd, T().errIncomplete, T().errTitle, MB_ICONWARNING | MB_OK);
+        return;
+    }
+
+    wchar_t langDir[MAX_PATH];
+    swprintf_s(langDir, MAX_PATH, L"%s\\i18n\\%s", g_gameDir, g_gameLang);
+
+    // 同步写入 FontTtf，让以后启动时的自动补字沿用同一字体，风格才不会混。
+    // 空串表示恢复默认的 simsun → simhei → msyh → arial 顺序。
+    WritePrivateProfileStringW(L"Launcher", L"FontTtf", ttf, g_iniPath);
+    SaveConfig();
+
+    HCURSOR oldCur = SetCursor(LoadCursor(nullptr, IDC_WAIT));
+    FontGenResult r = FontGen_FromBase(langDir, g_iniPath);
+    SetCursor(oldCur);
+
+    wchar_t msg[768];
+    if (!r.ok) {
+        swprintf_s(msg, 768, L"%s", r.detail[0] ? r.detail : L"FAILED");
+    } else if (r.fontsWritten == 0) {
+        wcscpy_s(msg, 768, g_lang == 0
+            ? L"没有生成任何字体，请查看 fontgen.log。"
+            : L"No font was generated; see fontgen.log.");
+    } else {
+        swprintf_s(msg, 768, T().msgFontDoneFmt, r.fontsWritten, r.requiredCps);
+    }
+    MessageBoxW(hwnd, msg, T().fontTitle,
+                r.ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+    RefreshUI(hwnd);
 }
 
 static void DoAction(HWND hwnd, int id) {
@@ -579,6 +777,9 @@ static void DoAction(HWND hwnd, int id) {
     }
     case ID_BROWSE:
         DoBrowse(hwnd);
+        break;
+    case ID_GEN_FONT:
+        DoGenerateFonts(hwnd);
         break;
     case ID_HELP: {
         wchar_t path[MAX_PATH];
@@ -647,13 +848,21 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             104, 253, 240, 120, hwnd, (HMENU)(INT_PTR)ID_COMBO_GAME, nullptr, nullptr);
         SendMessageW(gcombo, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
 
-        AddButton(hwnd, ID_BIG, L"", 24, 294, WIN_W - 48, 54, g_fontBtn);
-        int third = (WIN_W - 48 - 16) / 3;
-        AddButton(hwnd, ID_EN,   L"", 24, 360, third, 40, g_fontBody);
-        AddButton(hwnd, ID_HELP, L"", 24 + third + 8, 360, third, 40, g_fontBody);
-        AddButton(hwnd, ID_OPEN, L"", 24 + third * 2 + 16, 360, third, 40, g_fontBody);
+        AddStatic(hwnd, ID_LABEL_FONT, L"", 24, 284, 76, 22, g_fontBody, SS_CENTERIMAGE);
+        HWND fcombo = CreateWindowExW(0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL,
+            104, 282, 284, 160, hwnd, (HMENU)(INT_PTR)ID_COMBO_FONT, nullptr, nullptr);
+        SendMessageW(fcombo, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
+        AddButton(hwnd, ID_GEN_FONT, L"", 396, 281, 120, 26, g_fontSmall);
+        AddStatic(hwnd, ID_FONT_HINT, L"", 104, 307, 412, 16, g_fontSmall);
 
-        AddStatic(hwnd, ID_FOOT, L"", 0, 414, WIN_W - 16, 20, g_fontSmall, SS_CENTERIMAGE);
+        AddButton(hwnd, ID_BIG, L"", 24, 328, WIN_W - 48, 54, g_fontBtn);
+        int third = (WIN_W - 48 - 16) / 3;
+        AddButton(hwnd, ID_EN,   L"", 24, 394, third, 40, g_fontBody);
+        AddButton(hwnd, ID_HELP, L"", 24 + third + 8, 394, third, 40, g_fontBody);
+        AddButton(hwnd, ID_OPEN, L"", 24 + third * 2 + 16, 394, third, 40, g_fontBody);
+
+        AddStatic(hwnd, ID_FOOT, L"", 0, 448, WIN_W - 16, 20, g_fontSmall, SS_CENTERIMAGE);
         ScanLangPacks();
         CheckReady();
         RefreshUI(hwnd);
@@ -670,7 +879,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         SetBkMode(hdc, TRANSPARENT);
         if (id == ID_STATUS) SetTextColor(hdc, g_ready ? RGB(30, 140, 60) : RGB(190, 40, 40));
-        else if (id == ID_FOOT) SetTextColor(hdc, RGB(130, 130, 130));
+        else if (id == ID_FOOT || id == ID_FONT_HINT) SetTextColor(hdc, RGB(130, 130, 130));
         else SetTextColor(hdc, RGB(70, 70, 70));
         return (LRESULT)GetStockObject(WHITE_BRUSH);
     }
@@ -685,6 +894,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 SaveConfig();
                 RefreshUI(hwnd);
             }
+            return 0;
+        }
+        if (id == ID_COMBO_FONT && (code == CBN_SELCHANGE || code == CBN_EDITCHANGE)) {
+            if (g_noLangEvent) return 0;
+            ReadFontChoice((HWND)lp, g_fontChoice, 512);
+            SaveConfig();
             return 0;
         }
         if (id == ID_COMBO_GAME && code == CBN_SELCHANGE) {
@@ -712,6 +927,32 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
+    // 隐藏命令行模式：td_launcher.exe --fontgen <语言包目录> [--force]
+    // 供离线验证 / 批处理预生成字体使用，不启动界面和游戏。
+    {
+        int argc = 0;
+        LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+        if (argv) {
+            if (argc >= 3 && _wcsicmp(argv[1], L"--fontgen") == 0) {
+                bool rebuild = false, fromBase = false, force = false;
+                for (int i = 3; i < argc; ++i) {
+                    if (_wcsicmp(argv[i], L"--rebuild") == 0) rebuild = true;
+                    else if (_wcsicmp(argv[i], L"--from-base") == 0) fromBase = true;
+                    else if (_wcsicmp(argv[i], L"--force") == 0) force = true;
+                }
+                wchar_t ini[MAX_PATH] = { 0 };
+                LauncherDir(ini);
+                wcscat_s(ini, MAX_PATH, L"td_launcher.ini");
+                FontGenResult fr = rebuild ? FontGen_Rebuild(argv[2], ini)
+                                 : fromBase ? FontGen_FromBase(argv[2], ini)
+                                            : FontGen_Ensure(argv[2], ini, force);
+                LocalFree(argv);
+                return fr.ok ? 0 : 2;
+            }
+            LocalFree(argv);
+        }
+    }
+
     const wchar_t* cls = L"RAChineseLauncherClass4";
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);

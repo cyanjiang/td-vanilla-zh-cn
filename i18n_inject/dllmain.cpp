@@ -27,10 +27,17 @@
 #include <string>
 #include <vector>
 
+static void Log(const char* fmt, ...);
+
 typedef int  (*BufferPrintFn)(void* thisptr, const char* str, int x, int y, int fg, int bg);
 typedef unsigned (*StringPixelWidthFn)(const char* str);
 typedef int  (*CharPixelWidthFn)(char ch);
 typedef int  (*BGMessageBoxFn)(const char* msg, int btn1, int btn2);
+// INIClass::Get_TextBlock(const char* section, char* buffer, int buffer_size),
+// __fastcall so rcx=this, rdx=section, r8=buffer, r9d=size. The return value is
+// `buffer`. Hooking this translates a whole briefing before it is split into
+// the byte-wise typewriter calls that break multibyte UTF-8.
+typedef char* (*IniTextBlockFn)(void* thisptr, const char* section, char* buffer, int size);
 typedef void (*ProgEndFn)(const char* why, bool fatal);
 typedef bool (*ForceCDFn)(int cd);
 typedef const char* (*ExtractStringFn)(const void* data, int id);
@@ -55,6 +62,11 @@ typedef unsigned short (*FrameHeightFn)(const void* shapefile);
 // 2x interpolation just like a native overlay would.
 typedef void (*PlayMovieFn)(const char* name, uint64_t theme, bool clrscrn);
 typedef int  (*VQCallBackFn)(unsigned char* framebuffer, int frame);
+// VQA_Open(handle, name, config) and VQA_Play(handle, mode). The choose-side
+// intro plays GDI1/NOD1 directly from a pre-opened VQAHandle via VQA_Play,
+// bypassing Play_Movie -- so the FMV subtitle movie slot must be set here too.
+typedef int  (*VQAOpenFn)(void* handle, const char* name, void* config);
+typedef int  (*VQAPlayFn)(void* handle, int mode);
 // The second argument is either a string-table id or a raw const char*.
 // Keep all 64 bits: truncating it to int would destroy a pointer on x64.
 typedef void* (*ScorePrintCtorFn)(void* self, uint64_t string_or_id, int x, int y,
@@ -67,6 +79,7 @@ static hook::Hook  g_hookBufferPrint;
 static hook::Hook  g_hookStringWidth;
 static hook::Hook  g_hookCharWidth;
 static hook::Hook  g_hookBGMessageBox;
+static hook::Hook  g_hookIniBrief;
 static hook::Hook  g_hookProgEnd;
 static hook::Hook  g_hookForceCD;
 static hook::Hook  g_hookExtractString;
@@ -80,10 +93,13 @@ static hook::Hook  g_hookTextButtonCtor;
 static hook::Hook  g_hookTextButtonDraw;
 static hook::Hook  g_hookPlayMovie;
 static hook::Hook  g_hookVQCallBack;
+static hook::Hook  g_hookVQAOpen;
+static hook::Hook  g_hookVQAPlay;
 static BufferPrintFn g_origBufferPrint = nullptr;
 static StringPixelWidthFn g_origStringWidth = nullptr;
 static CharPixelWidthFn g_origCharWidth = nullptr;
 static BGMessageBoxFn g_origBGMessageBox = nullptr;
+static IniTextBlockFn g_origIniBrief = nullptr;
 static ProgEndFn g_origProgEnd = nullptr;
 static ForceCDFn g_origForceCD = nullptr;
 static ExtractStringFn g_origExtractString = nullptr;
@@ -96,6 +112,20 @@ static TextButtonDrawFn g_origTextButtonDraw = nullptr;
 static FrameHeightFn g_origFrameHeight = nullptr;
 static PlayMovieFn   g_origPlayMovie = nullptr;
 static VQCallBackFn  g_origVQCallBack = nullptr;
+static VQAOpenFn     g_origVQAOpen = nullptr;
+static VQAPlayFn     g_origVQAPlay = nullptr;
+// Runtime-discovered DrawerCallback from VQAConfig field 0 (AnimControl).
+// VQA_Open(handle, name, config)'s third argument is always `&AnimControl`
+// (VQAConfig*); field 0 is DrawerCallback == VQ_Call_Back. This is a stable
+// runtime ABI independent of compiler/toolchain, so on builds where the
+// static VQ_Call_Back signature cannot be located (e.g. GCC), we hook it by
+// replacing this function pointer in-place instead of detouring code bytes.
+static VQCallBackFn  g_origVQCallBackFromConfig = nullptr;
+// Maps a VQAHandle* to the VQA filename it was opened with. The choose-side
+// flow opens GDI1.VQA/NOD1PRE.VQA once, holds the handle through the whole
+// selection animation, then calls VQA_Play(handle) much later. Recording the
+// name at Open time lets VQA_Play set the subtitle movie slot correctly.
+static std::unordered_map<void*, std::string> g_vqaHandleNames;
 static ScorePrintCtorFn g_origScorePrintCtor = nullptr;
 static ScoreUpdateFn    g_origScoreUpdate = nullptr;
 static bool g_installed = false;
@@ -152,16 +182,36 @@ static int                      g_typerGlyphs = 0;
 static std::unordered_set<std::string> g_cjkStrings;
 
 // ---- map-intro caption state --------------------------------------------
-// The Steam exe types the map-scan captions one BYTE at a time from
-// additional_strings[]. The generic per-row UTF-8 stream reassembler cannot
-// tell two consecutive captions on the same row apart, and stale streams put
-// later glyphs at stale pen positions ("正在建...传", "...在读图"). Track the
-// caption that the game actually constructed and paint it as one string
-// instead; this removes the guesswork completely.
+// Every build (MSVC / GCC, old / new) types the map-scan captions one BYTE at
+// a time. The generic per-row UTF-8 stream reassembler cannot tell two
+// consecutive captions on the same row apart, and stale streams put later
+// glyphs at stale pen positions ("正在建...传", "...在读图"). Track the
+// caption that the game actually constructed and paint it as one string.
+//
+// Recognition is CONTENT-BASED: these are the English literals shipped in
+// mapsel.cpp, not EXE addresses. String_Pixel_Width receives the full literal
+// before the typewriter starts, on both compilers, so no RVA / pointer table
+// is required and the EXE image is never written.
+struct MapCaption {
+    int         id;
+    const char* english[3];   // primary + source/string-table aliases
+};
+static const MapCaption kMapCaptions[] = {
+    {742, {"READING IMAGE DATA", nullptr, nullptr}},
+    {743, {"ANALYZING", nullptr, nullptr}},
+    {744, {"ENHANCING IMAGE DATA", nullptr, nullptr}},
+    {745, {"ISOLATING OPERATIONAL", "ISOLATING OPERATIONAL THEATER", "ISOLATING OPERATIONAL THEATRE"}},
+    {746, {"ESTABLISHING TRADITIONAL", "ESTABLISHING TRADITIONAL BOUNDARIES", nullptr}},
+    {747, {"FOR VISUAL REFERENCE", nullptr, nullptr}},
+    {748, {"ENHANCING IMAGE", nullptr, nullptr}},
+};
 static const char* g_mapCaptionText = nullptr;
 static bool        g_mapCaptionDrawn = false;
 static int         g_mapCaptionId = -1;
 static uint64_t    g_mapCaptionSerial = 0;
+// Stable per-caption storage: TranslateNs() returns pointers into its own
+// tables, but those tables can rehash. Copy once when a caption is armed.
+static std::string g_mapCaptionTextStore[7];
 
 // Region-intro stat panel: all values are painted at one shared column, and
 // the first byte of each value starts its OWN typewriter stream so it can
@@ -213,6 +263,110 @@ static void ResetScreenTyperState()
     g_statLabelPx = -1;
     g_statCurrentSide = 0;
     g_statObjCount = 0;
+}
+
+static int MapCaptionIndexForId(int id)
+{
+    if (id < 742 || id > 748) return -1;
+    return id - 742;
+}
+
+static bool HasCjkBytes(const char* s)
+{
+    if (!s) return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(s); *p; ++p) {
+        if (*p >= 0x80) return true;
+    }
+    return false;
+}
+
+// The translation table is the single source of truth for the Chinese text.
+// Prefer the numeric TXT_ id; fall back to the English literal for builds that
+// print the raw additional_strings[] entry without an Extract_String call.
+static const char* MapCaptionTranslation(int idx, const char* english = nullptr)
+{
+    if (idx < 0 || idx >= (int)(sizeof(kMapCaptions) / sizeof(kMapCaptions[0])))
+        return nullptr;
+    const MapCaption& cap = kMapCaptions[idx];
+    const char* zh = vc_i18n::TranslateNs(vc_i18n::NS_TD, cap.id, nullptr);
+    if (HasCjkBytes(zh)) return zh;
+    for (int i = 0; i < 3; ++i) {
+        if (!cap.english[i]) continue;
+        zh = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, cap.english[i]);
+        if (HasCjkBytes(zh)) return zh;
+    }
+    if (english && *english) {
+        zh = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, english);
+        if (HasCjkBytes(zh)) return zh;
+    }
+    return nullptr;
+}
+
+static bool SameAsciiFold(const char* a, const char* b)
+{
+    if (!a || !b) return false;
+    for (; *a && *b; ++a, ++b) {
+        unsigned char ca = static_cast<unsigned char>(*a);
+        unsigned char cb = static_cast<unsigned char>(*b);
+        if (ca >= 'A' && ca <= 'Z') ca = static_cast<unsigned char>(ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z') cb = static_cast<unsigned char>(cb - 'A' + 'a');
+        if (ca != cb) return false;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+// Recognise either the raw English literal (compiler-independent, the normal
+// path on GCC) or the already-translated Chinese string (the path after the
+// Extract_String hook has run on MSVC).
+static int MapCaptionIndex(const char* text)
+{
+    if (!text || !*text) return -1;
+    for (int i = 0; i < (int)(sizeof(kMapCaptions) / sizeof(kMapCaptions[0])); ++i) {
+        const MapCaption& cap = kMapCaptions[i];
+        for (int k = 0; k < 3; ++k) {
+            if (cap.english[k] && SameAsciiFold(text, cap.english[k])) return i;
+        }
+        const char* zh = MapCaptionTranslation(i);
+        if (zh && std::strcmp(text, zh) == 0) return i;
+        if (!g_mapCaptionTextStore[i].empty() &&
+            std::strcmp(text, g_mapCaptionTextStore[i].c_str()) == 0) return i;
+    }
+    return -1;
+}
+
+static bool IsMapCaptionText(const char* text)
+{
+    return MapCaptionIndex(text) >= 0;
+}
+
+// Arm the one-shot painter. `source` is only for the diagnostic log.
+static void ArmMapCaption(int idx, const char* source)
+{
+    if (idx < 0 || idx >= (int)(sizeof(kMapCaptions) / sizeof(kMapCaptions[0]))) return;
+    const char* zh = MapCaptionTranslation(idx);
+    if (!zh || !*zh) return;
+    g_mapCaptionTextStore[idx] = zh;
+    const int capId = kMapCaptions[idx].id;
+    const bool newStrip = (capId == 742 && g_mapCaptionId > 742);
+    if (newStrip) {
+        ClearTyperStreams();
+        g_statPanelActive = false;
+        g_statAlignX = -1;
+        g_statLabelX = -1;
+        g_statLabelPx = -1;
+        g_statCurrentSide = 0;
+        g_statObjCount = 0;
+        g_scoreTyperReset = false;
+        Log("MAPRESET new strip streams cleared");
+    }
+    if (capId > g_mapCaptionId || newStrip) {
+        g_mapCaptionText = g_mapCaptionTextStore[idx].c_str();
+        g_mapCaptionDrawn = false;
+        g_mapCaptionId = capId;
+        ++g_mapCaptionSerial;
+        g_cjkStrings.insert(g_mapCaptionTextStore[idx]);
+        Log("MAPARM %s id=%d text=[%s]", source, capId, g_mapCaptionText);
+    }
 }
 
 // The game paints the caption's halo/clear/final passes at y, y-2 and y+2
@@ -538,44 +692,11 @@ static const char* Hooked_ExtractString(const void* data, int id)
         g_scoreTyperReset = true;
         Log("SCORERESET id=584 streams cleared");
     }
-    // The caption pointer table at 0x105F68 is a hard-coded TD address; only
-    // read it on the verified build. On a rebuilt exe skip this entirely so
-    // we never dereference an arbitrary address.
-    if (id >= 742 && id <= 748 && g_moduleBase && g_sym.tdMapLayoutValid) {
-        // The caption strip is typed in ASCENDING order 742..747. After the
-        // last caption the game queries 746 again purely to MEASURE the map
-        // boundary width (mapsel.cpp:980/986). That query must NOT re-arm the
-        // painter: if it does, the next screen's "NOD PROGRESSION" typewriter
-        // (printed inside the old caption band at y=22) gets swallowed and
-        // the stale map caption is painted in its place.
-        // Only a genuinely higher id, or 742 re-starting a fresh strip, arms.
-        const bool newStrip = (id == 742 && g_mapCaptionId > 742);
-        // A save-game reload re-enters the map-select screen and starts a fresh
-        // caption strip. All typer state is process-global and otherwise
-        // survives the reload: stale streams (their penX/lastX/seq from the
-        // previous battle) hijack the new typewriter, mis-place glyphs, and
-        // strand the final glyph in pendingGlyph ("选择领土" -> "选择领").
-        // Reset the whole per-screen state at this clean boundary.
-        if (newStrip) {
-            ClearTyperStreams();
-            g_statPanelActive = false;
-            g_statAlignX = -1;
-            g_statLabelX = -1;
-            g_statLabelPx = -1;
-            g_statCurrentSide = 0;
-            g_statObjCount = 0;
-            g_scoreTyperReset = false;
-            Log("MAPRESET new strip streams cleared");
-        }
-        if (id > g_mapCaptionId || newStrip) {
-            const uint64_t* table = reinterpret_cast<const uint64_t*>(g_moduleBase + 0x105F68);
-            g_mapCaptionText = reinterpret_cast<const char*>(table[id - 742]);
-            g_mapCaptionDrawn = false;
-            g_mapCaptionId = id;
-            ++g_mapCaptionSerial;
-            Log("MAPSEL id=%d text=[%s]", id,
-                g_mapCaptionText ? g_mapCaptionText : "(null)");
-        }
+    // Content-based caption arming: no EXE addresses are read or written.
+    // Works on any build where Extract_String is available; on GCC the same
+    // caption is armed from the English literal in Hooked_StringWidth.
+    if (MapCaptionIndexForId(id) >= 0) {
+        ArmMapCaption(MapCaptionIndexForId(id), "ES");
     } else if (g_mapCaptionText) {
         // Any translation request OUTSIDE the caption id range means the
         // map-intro strip is over (e.g. id 500/501 GDI/NOD PROGRESSION).
@@ -609,6 +730,17 @@ static const char* Hooked_ExtractString(const void* data, int id)
             english ? english : "(null)");
     }
     if (!english || !*english) return english;
+
+    // Hand back the exact caption string the one-shot painter uses. The game
+    // must never type a longer TSV variant itself; that was what leaked the
+    // trailing "数据" onto x=0/13 and covered the first two glyphs.
+    if (MapCaptionIndexForId(id) >= 0 && g_mapCaptionText && *g_mapCaptionText) {
+        g_cjkStrings.insert(std::string(g_mapCaptionText));
+        static int capRetLog = 0;
+        if (capRetLog++ < 25)
+            Log("ESCAP id=%d -> [%s]", id, g_mapCaptionText);
+        return g_mapCaptionText;
+    }
 
     StrKey key{data, id};
     std::unordered_map<StrKey, std::string, StrKeyHash, StrKeyEq>::iterator it
@@ -848,9 +980,6 @@ static TyperStream* TyperStreamFor(int y, int x, unsigned char c, bool* repeat)
     }
     return best;
 }
-
-// Map-intro caption helpers (defined with PatchMapCaptions below).
-static bool IsMapCaptionText(const char* text);
 
 // Pick the greenest palette index for the map captions at RUNTIME.
 //
@@ -1241,6 +1370,20 @@ static const void* Hooked_HiresRetrieve(const char* name)
     if (ptr) {
         const char* cap = ButtonCaption(saved);
         if (cap) {
+            // Fallback for builds where Build_Frame could not be located
+            // (GCC): rewrite the compressed SHP block the game just loaded.
+            // This changes only in-memory art -- the EXE and MIX files on
+            // disk stay untouched -- and the game's own draw path then blits
+            // the Chinese plate with its native bevel palette.
+            if (!g_sym.BuildFrame) {
+                static int rewritten = 0;
+                if (shp_zh::RewriteButtonInPlace(ptr, cap, 10)) {
+                    if (rewritten++ < 8)
+                        Log("SHPTRANS name=[%s] text=[%s] ptr=%p", saved, cap, ptr);
+                } else if (rewritten++ < 8) {
+                    Log("SHPTRANS_FAILED name=[%s] ptr=%p", saved, ptr);
+                }
+            }
             bool done = false;
             for (int i = 0; i < g_hrButtonCount; ++i)
                 if (g_hrButtons[i].ptr == ptr) { done = true; break; }
@@ -1356,53 +1499,6 @@ static void PaintButtonPixels(unsigned char* px, int w, int h, const char* utf8,
             }
         }
         pen += b.adv;
-    }
-}
-
-// ---- map-intro caption fix ---------------------------------------------
-// Steam vanillatd.exe stores the map-scan captions in a hard-coded
-// additional_strings[] table (pointer array at RVA 0x105F68). Text_String()
-// has NO entries for ids 742..748, so Westwood's GetMapSelString() falls back
-// to these raw English literals. That is why Extract_String/Buffer_Print
-// hooks never see the caption: it is printed straight from this table.
-// The Chinese glyphs are SHORTER in UTF-8 than the English literals and each
-// literal has trailing padding, so replace the bytes in place once at init.
-// Every reader (draw + measure + erase) then sees the translated caption and
-// the clipped "ISOLATING OPERATIC" layout problem disappears with it.
-struct MapCap { uint64_t rva; const char* zh; };
-// RVA of each literal, verified against vanillatd.exe .rdata.
-static const MapCap kMapCaps[] = {
-    {0x0E45D8, "\xE6\xAD\xA3\xE5\x9C\xA8\xE8\xAF\xBB\xE5\x8F\x96\xE5\x9B\xBE\xE5\x83\x8F"}, // 正在读取图像 (18)
-    {0x0E45F0, "\xE6\xAD\xA3\xE5\x9C\xA8\xE5\x88\x86\xE6\x9E\x90"},                         // 正在分析 (12)
-    {0x0E4600, "\xE6\xAD\xA3\xE5\x9C\xA8\xE5\xA2\x9E\xE5\xBC\xBA\xE5\x9B\xBE\xE5\x83\x8F"}, // 正在增强图像 (18)
-    {0x0E4618, "\xE6\xAD\xA3\xE5\x9C\xA8\xE5\x88\x86\xE7\xA6\xBB\xE6\x88\x98\xE5\x8C\xBA"}, // 正在分离战区 (18)
-    {0x0E4630, "\xE5\xBB\xBA\xE7\xAB\x8B\xE6\xA0\x87\xE5\x87\x86\xE5\xBA\x95\xE5\x9B\xBE"}, // 建立标准底图 (18)
-    {0x0E4650, "\xE4\xBE\x9B\xE8\xA7\x86\xE8\xA7\x89\xE5\x8F\x82\xE8\x80\x83"},                         // 供视觉参考 (15)
-    {0x0E4668, "\xE6\xAD\xA3\xE5\x9C\xA8\xE5\xA2\x9E\xE5\xBC\xBA\xE5\x9B\xBE\xE5\x83\x8F"}, // 正在增强图像 (18)
-};
-
-static bool IsMapCaptionText(const char* text)
-{
-    if (!text || !*text) return false;
-    for (size_t i = 0; i < sizeof(kMapCaps) / sizeof(kMapCaps[0]); ++i)
-        if (std::strcmp(text, kMapCaps[i].zh) == 0) return true;
-    return false;
-}
-
-static void PatchMapCaptions()
-{
-    if (!g_moduleBase) return;
-    for (size_t i = 0; i < sizeof(kMapCaps) / sizeof(kMapCaps[0]); ++i) {
-        char* dst = reinterpret_cast<char*>(g_moduleBase + kMapCaps[i].rva);
-        const size_t n = std::strlen(kMapCaps[i].zh);
-        DWORD old = 0;
-        if (!VirtualProtect(dst, n + 1, PAGE_READWRITE, &old)) continue;
-        std::memcpy(dst, kMapCaps[i].zh, n);
-        dst[n] = '\0';
-        DWORD tmp = 0;
-        VirtualProtect(dst, n + 1, old, &tmp);
-        Log("MAPCAP #%d @%llx -> [%s] (%d bytes)", (int)i,
-            (unsigned long long)(g_moduleBase + kMapCaps[i].rva), kMapCaps[i].zh, (int)n);
     }
 }
 
@@ -1641,9 +1737,255 @@ static void Hooked_TextButtonDraw(void* self, bool forced)
 // and pick a bright warm colour plus the darkest entry for the outline.
 static int  g_fmvInk = 41;      // last known good indices, used as fallback
 static int  g_fmvOutline = 0;
-static void FmvPickInk(int& ink, int& outline)
+
+// VQA movies animate their palette: the SAME palette index can map to a
+// different RGB on every frame. Picking "the brightest warm index" once per
+// subtitle frame therefore makes the caption change colour along with the
+// picture. Sample several frames instead and lock onto an index whose RGB
+// stays stable and bright across all samples. Samples reset on VQA_Open.
+static const int kFmvPalSamples = 8;
+static unsigned char g_fmvPalSamples[kFmvPalSamples][768];
+static int  g_fmvPalSampleCount = 0;
+static int  g_fmvInkLocked = 0;
+
+// The VQAHandle passed to VQA_Open is the ONE stable, compiler-agnostic anchor
+// for the movie's palette: handle->VQABuf->Drawer.Palette. Struct offsets
+// differ between MSVC and GCC (VQAAudio has platform-conditional members), so
+// instead of hard-coding them we locate the palette inside the committed heap
+// block at runtime: CurPalSize (768/512/256/384) immediately precedes the
+// 768-byte Palette[] array in VQADrawer. We validate the candidate by content
+// (6-bit colour bytes plus a bright/dark spread) before trusting it.
+//
+// g_fmvHandle is filled in Hooked_VQAOpen (first argument == VQAHandle*).
+static void* g_fmvHandle = nullptr;
+
+static bool PaletteLooksValid(const unsigned char* p)
 {
-    unsigned char pal[768];
+    int bright = 0, dark = 0, nonzero = 0;
+    for (int i = 0; i < 256; ++i) {
+        const int r = p[i*3] & 0x3f, g = p[i*3+1] & 0x3f, b = p[i*3+2] & 0x3f;
+        const int lum = r + g + b;
+        if (lum > 120) ++bright;
+        if (lum < 24)  ++dark;
+        if (lum) ++nonzero;
+    }
+    if (nonzero <= 200 || bright < 4 || dark < 4) return false;
+
+    // A real VQA palette always starts with a near-black entry (index 0 is
+    // the transparent/background colour). The GCC builds previously scanned
+    // past the palette and latched onto the colour-translation table, whose
+    // first entry is 00 02 00 and which has no warm bright entries. Reject
+    // such blocks so the picker cannot lock a caption to a colour that is
+    // dark in the movie's actual palette.
+    // VQA palettes keep a stable 6-bit colour ramp: entry 1 is always a dark
+    // grey, and entry 41 is a saturated UI yellow in the standard palette
+    // (the colour-translation table we used to hit has entry 41 = 000000).
+    // Requiring BOTH kills the false positives on GCC without depending on
+    // any compiler-specific struct offset.
+    // Reject the colour-translation table the GCC build exposed at
+    // VQABuf+0x10: entry 0 is 00 02 00 (non-black). A genuine VQA palette has
+    // a true black transparent entry at index 0. This check is content-based
+    // and therefore works on both MSVC and GCC without struct offsets.
+    const int r0 = p[0] & 0x3f, g0 = p[1] & 0x3f, b0 = p[2] & 0x3f;
+    if (r0 + g0 + b0 > 1) return false;
+
+    const int r41 = p[41*3] & 0x3f, g41 = p[41*3+1] & 0x3f, b41 = p[41*3+2] & 0x3f;
+    // Hard discriminator exposed by the GCC dumps: the colour-translation
+    // table (ColorXlat) has entry 41 exactly (0,0,0), while every genuine VQA
+    // palette captured from this game has a non-black entry there (the Westwood
+    // UI yellow is the common case). A zero index-41 alone is enough to reject
+    // ColorXlat regardless of how many warm-ish entries it happens to contain.
+    if (r41 + g41 + b41 < 5) return false;
+    const bool uiYellow = (r41 >= 30 && g41 >= 28 && r41 + g41 - b41 >= 40);
+    int warm = 0;
+    for (int i = 0; i < 256; ++i) {
+        const int r = p[i*3] & 0x3f, g = p[i*3+1] & 0x3f, b = p[i*3+2] & 0x3f;
+        if (r >= 45 && g >= 40 && r + g - b >= 60) ++warm;
+    }
+    // Standard VQA palettes either have the Westwood UI yellow at index 41 or
+    // contain several saturated warm entries. The colour-translation table we
+    // used to latch onto has neither (index 41 = 000000, warm entries <= 1).
+    return uiYellow || warm >= 4;
+}
+
+// Scan a committed heap region for "int32 CurPalSize in {256,384,512,768}
+// followed by a plausible 768-byte palette". Returns palette pointer or null.
+static const unsigned char* FindPaletteInBlock(const unsigned char* begin, size_t size)
+{
+    if (size < 4 + 768) return nullptr;
+    for (size_t i = 0; i + 4 + 768 <= size; ++i) {
+        uint32_t v;
+        memcpy(&v, begin + i, 4);
+        if (v != 256 && v != 384 && v != 512 && v != 768) continue;
+        const unsigned char* cand = begin + i + 4;
+        if (PaletteLooksValid(cand)) return cand;
+    }
+    return nullptr;
+}
+
+// Scan a range that STARTS at the given address. Scanning from the heap
+// region base (the old behaviour) can find an unrelated table earlier in the
+// same commit region and latch onto it as a fake palette.
+static const unsigned char* FindPaletteAt(const void* addr, size_t size)
+{
+    if (!addr || reinterpret_cast<uintptr_t>(addr) <= 0x10000) return nullptr;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (VirtualQuery(addr, &mbi, sizeof(mbi)) != sizeof(mbi) ||
+        mbi.State != MEM_COMMIT) return nullptr;
+    const unsigned char* base = reinterpret_cast<const unsigned char*>(addr);
+    const unsigned char* regionEnd = reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize;
+    if (base + size > regionEnd) size = (size_t)(regionEnd - base);
+    return FindPaletteInBlock(base, size);
+}
+
+static const unsigned char* FindPaletteFromHandle()
+{
+    void* h = g_fmvHandle;
+    if (!h || reinterpret_cast<uintptr_t>(h) <= 0x10000) return nullptr;
+
+    // VQAHandle: { void* VQAio (0); fn StreamHandler (8); VQAData* VQABuf (0x10); }
+    // VQABuf is a separate heap block that owns VQADrawer.Palette. Read it with
+    // SEH, then scan that block for the CurPalSize + Palette[] signature.
+    void* vqabuf = nullptr;
+    __try { vqabuf = *reinterpret_cast<void**>((unsigned char*)h + 0x10); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+
+    // GCC: VQADrawer is a 0x6f8-byte struct at handle+0x10 (see VQA_Drawer
+    // constructor: operator new(0x6f8), stores result at [handle+0x10]).
+    // Scan that exact block first; this is where CurPalSize + Palette[] live.
+    const unsigned char* found = FindPaletteAt(vqabuf, 0x6f8);
+    if (found) return found;
+    // Some builds keep the palette further into the VQABuf allocation. Widen
+    // the scan but NEVER past VQAData: beyond that lives the decoder's
+    // ColorXlat table, which is also 768 bytes and was being misidentified as
+    // the palette on GCC. 0x2000 comfortably covers VQAData (VQADrawer is near
+    // its front) while excluding the adjacent allocations.
+    found = FindPaletteAt(vqabuf, 0x2000);
+    if (found) return found;
+    return FindPaletteAt(h, 0x1000);
+}
+
+static void FmvResetPaletteSamples()
+{
+    g_fmvPalSampleCount = 0;
+    g_fmvInkLocked = 0;
+}
+
+static void FmvAddPaletteSample(const unsigned char* pal)
+{
+    if (g_fmvPalSampleCount < kFmvPalSamples) {
+        memcpy(g_fmvPalSamples[g_fmvPalSampleCount], pal, 768);
+        ++g_fmvPalSampleCount;
+    }
+}
+
+// Choose an index whose displayed colour does NOT drift as the VQA palette
+// animates. Called once per subtitle frame; the first few frames are treated
+// as samples, then the result is locked for the rest of the movie.
+static void FmvChooseStableInk()
+{
+    const int n = g_fmvPalSampleCount;
+    if (n <= 0) return;
+
+    // CRITICAL: the palette bytes gated through VQPalettePtr are 8-bit RGB
+    // (0..255), NOT the 6-bit (0..63) VGA entries the original DOS engine used.
+    // The old decoder `(byte & 0x3f) * 4` folded 0xff and 0x3f onto the SAME
+    // value (252), so a genuinely DARK index (63,63,31) was scored as if it
+    // were bright gold and got locked -- the subtitle then went dark mid-movie.
+    // Decoding must use the raw byte. Verified against the on-disk dump where
+    // index 41 = (231,228,22); masking it with 0x3f produced the false (156,144,88).
+    //
+    // warmPct = (min(r,g)-b)*100/lum keeps a saturated gold/amber distinct from
+    // washed-out white: gold (247,243,31) is 40%, white (255,255,238) is ~3%.
+    // Brightness now DOMINATES the score (the user asked for the brightest
+    // readable caption); warmPct is only a floor to exclude pale/neutral hues.
+    const int kMinWarmPct = 12;  // >=12% warm hue (excludes white/blue/green)
+    const int kMinLum = 240;     // 8-bit average brightness floor (3 channels)
+
+    if (n == 1) {
+        const unsigned char* q = g_fmvPalSamples[0];
+        int provisional = -1, bestScore = -1;
+        for (int i = 0; i < 256; ++i) {
+            const int r = q[i*3], g = q[i*3+1], b = q[i*3+2];
+            const int lum = r + g + b;
+            const int warmPct = lum ? ((r < g ? r : g) - b) * 100 / lum : 0;
+            if (warmPct >= kMinWarmPct && lum >= kMinLum) {
+                const int score = lum + warmPct;
+                if (score > bestScore) { bestScore = score; provisional = i; }
+            }
+        }
+        if (provisional >= 0) g_fmvInk = provisional;
+        return;
+    }
+
+    if (n < kFmvPalSamples) return;
+
+    int best = -1, bestScore = -1000000000;
+    int outline = -1, outlineScore = 0x7fffffff;
+    for (int i = 0; i < 256; ++i) {
+        int minLum = 100000, maxLum = -1, sumLum = 0, minWarmPct = 100000;
+        for (int s = 0; s < n; ++s) {
+            const unsigned char* q = g_fmvPalSamples[s];
+            const int r = q[i*3], g = q[i*3+1], b = q[i*3+2];
+            const int lum = r + g + b;
+            sumLum += lum;
+            if (lum < minLum) minLum = lum;
+            if (lum > maxLum) maxLum = lum;
+            const int warmPct = lum ? ((r < g ? r : g) - b) * 100 / lum : 0;
+            if (warmPct < minWarmPct) minWarmPct = warmPct;
+        }
+        const int avgLum = sumLum / n;
+        // An index that stays near-black in EVERY frame makes a safe outline.
+        if (maxLum <= 90 && maxLum < outlineScore) { outlineScore = maxLum; outline = i; }
+        // BRIGHTEST stable warm index wins. Average brightness dominates;
+        // require a warm hue in every frame and mildly penalise dropouts.
+        if (avgLum >= kMinLum && minWarmPct >= kMinWarmPct) {
+            const int score = avgLum * 3 + minWarmPct * 2
+                            - (maxLum - minLum) / 2;
+            if (score > bestScore) { bestScore = score; best = i; }
+        }
+    }
+
+    if (best < 0) {
+        // No permanently-warm+bright entry (palette animates to near-black):
+        // take the brightest index by average luminance, tie-broken by warmth.
+        // Still 8-bit, still brightness-dominant, so a dark index cannot win.
+        for (int i = 0; i < 256; ++i) {
+            int sumLum = 0, sumWarm = 0;
+            for (int s = 0; s < n; ++s) {
+                const unsigned char* q = g_fmvPalSamples[s];
+                const int r = q[i*3], g = q[i*3+1], b = q[i*3+2];
+                const int lum = r + g + b;
+                sumLum += lum;
+                sumWarm += lum ? ((r < g ? r : g) - b) : 0;
+            }
+            const int score = sumLum;
+            if (score > bestScore) { bestScore = score; best = i; }
+        }
+    }
+
+    if (best >= 0) {
+        g_fmvInk = best;
+        if (outline >= 0) g_fmvOutline = outline;
+        g_fmvInkLocked = 1;
+        static int logged = 0;
+        if (logged++ < 6) {
+            const unsigned char* q0 = g_fmvPalSamples[0];
+            const unsigned char* qn = g_fmvPalSamples[n - 1];
+            Log("FMV PAL stable ink=%d outline=%d samples=%d score=%d first=%02x%02x%02x last=%02x%02x%02x",
+                best, outline, n, bestScore,
+                q0[best*3], q0[best*3+1], q0[best*3+2],
+                qn[best*3], qn[best*3+1], qn[best*3+2]);
+        }
+    }
+}
+
+// Read the palette the game actually uses to display the CURRENT frame.
+// Source 1 (authoritative, both compilers): the game's own VQPalette global,
+// located by the launcher from VQA_Flag_To_Set_Palette on MSVC and GCC.
+// Source 2 (fallback only): runtime discovery from the live VQAHandle.
+static bool FmvReadCurrentPalette(unsigned char* pal)
+{
     unsigned char* pp = nullptr;
     if (g_sym.VQPalettePtr) {
         __try {
@@ -1651,72 +1993,244 @@ static void FmvPickInk(int& ink, int& outline)
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             pp = nullptr;
         }
+        if (pp && reinterpret_cast<uintptr_t>(pp) > 0x10000) {
+            MEMORY_BASIC_INFORMATION mbi;
+            if (VirtualQuery(pp, &mbi, sizeof(mbi)) == sizeof(mbi) &&
+                mbi.State == MEM_COMMIT &&
+                reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize >= pp + 768) {
+                __try {
+                    memcpy(pal, pp, 768);
+                    return true;
+                } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            }
+        }
     }
-    bool valid = false;
-    if (pp && reinterpret_cast<uintptr_t>(pp) > 0x10000) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery(pp, &mbi, sizeof(mbi)) == sizeof(mbi) &&
-            mbi.State == MEM_COMMIT &&
-            reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize >= pp + 768) {
-            __try {
-                memcpy(pal, pp, 768);
-                valid = true;
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                valid = false;
+    const unsigned char* found = FindPaletteFromHandle();
+    if (found) {
+        memcpy(pal, found, 768);
+        return true;
+    }
+    return false;
+}
+
+// Pin the caption colour into palette slot 255 so the subtitle is a FIXED
+// bright green regardless of what the VQA animation does to the rest of the
+// palette (no more transition flicker).
+//
+// Display pipeline (verified from upstream source):
+//   VQA_SetPalette():  pal[i] &= 0x3F;  pal[i] = min(63, pal[i] + pal[i]*15/100)
+//   Set_DD_Palette():  DAC = pal[i] << 2
+// The boost is IDEMPOTENT at the endpoints: 0 -> 0 and 63 -> 63. So writing
+// the pre-boost triple (0, 63, 0) into slot 255 yields displayed (0, 252, 0)
+// -- bright green -- whether we sample before or after the in-place boost.
+// Slot 255 is never used by the picture (measured <0.003% across all frame
+// dumps), so pinning it costs nothing visually.
+//
+// Called from Hooked_VQCallBack on every frame, BEFORE the game's original
+// callback runs Check_VQ_Palette_Set() -> VQA_SetPalette() -> Set_Palette().
+static void FmvPinGreenSlot()
+{
+    unsigned char* pp = nullptr;
+    if (!g_sym.VQPalettePtr) return;
+    __try { pp = *reinterpret_cast<unsigned char**>(g_sym.VQPalettePtr); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    if (!pp || reinterpret_cast<uintptr_t>(pp) <= 0x10000) return;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (VirtualQuery(pp, &mbi, sizeof(mbi)) != sizeof(mbi) ||
+        mbi.State != MEM_COMMIT ||
+        reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize < pp + 768) return;
+    __try {
+        pp[255 * 3 + 0] = 0;    // R
+        pp[255 * 3 + 1] = 63;   // G -> boosted 63 -> DAC 252
+        pp[255 * 3 + 2] = 0;    // B
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    static int logged = 0;
+    if (logged++ < 3) Log("FMV PIN green slot255=(0,63,0) -> DAC(0,252,0) pp=%p", (void*)pp);
+}
+
+// Upstream VQA palette pipeline (verified from the real source):
+//   common/vqapalette.cpp VQA_Flag_To_Set_Palette() stores a raw 8-bit frame
+//     palette in VQPalette.
+//   Check_VQ_Palette_Set() -> VQA_SetPalette() MUTATES THAT BUFFER IN PLACE:
+//       byte &= 0x3F;  byte = min(63, byte + byte*15/100);
+//   common/video_ddraw.cpp Set_DD_Palette() writes each DAC channel as
+//       peRed/Green/Blue = (6-bit byte) << 2
+//
+// Consequence: the bytes we read from VQPalettePtr are NOT what the user sees.
+// We may sample either the raw 8-bit table or the already-boosted 6-bit table
+// (depending on whether VQA_SetPalette has run yet), but the screen always
+// shows boosted_6bit << 2. This is exactly why the logged RGB never matched
+// the visible caption ("日志颜色和我看到的颜色不一致").
+static bool FmvPaletteIsRaw8(const unsigned char* pal)
+{
+    for (int i = 0; i < 768; ++i) {
+        if (pal[i] > 63) return true;
+    }
+    return false;
+}
+
+static int FmvShownChannel(unsigned char v, bool raw8)
+{
+    if (raw8) {
+        v &= 0x3F;
+        int b = v + (v * 15) / 100;  // Increase_Palette_Luminance(...,15,...,63)
+        if (b > 63) b = 63;
+        v = (unsigned char)b;
+    }
+    return (v & 0x3F) << 2;  // Set_DD_Palette: 6-bit -> 8-bit DAC
+}
+
+static void FmvShownRGB(const unsigned char* pal, bool raw8, int i,
+                        int& r, int& g, int& b)
+{
+    r = FmvShownChannel(pal[i*3+0], raw8);
+    g = FmvShownChannel(pal[i*3+1], raw8);
+    b = FmvShownChannel(pal[i*3+2], raw8);
+}
+
+// Pick the caption index that MAXIMISES CONTRAST against the actual pixels
+// behind the caption band. The goal is a READABLE caption, not a fixed colour:
+// chasing a fixed gold fails because VQA animates its whole palette every
+// frame and some frames simply contain no gold -- the "closest" index then
+// becomes white and blends into a bright background (logged dist 200+).
+//
+// Rule: histogram the DISPLAYED luminance of the caption rectangle, then for
+// each palette index score WCAG contrast vs that background. Dark footage ->
+// bright caption; bright footage -> dark caption. A mild dark-colour penalty
+// keeps pure black from winning, and warm hues get a small tie-break bonus
+// (classic C&C look) without ever overriding readability.
+static double FmvContrast(int lumA, int lumB)
+{
+    const double ya = lumA / 765.0, yb = lumB / 765.0;
+    const double hi = ya > yb ? ya : yb;
+    const double lo = ya < yb ? ya : yb;
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+static void FmvPickInkByRegion(const unsigned char* buffer, const unsigned char* pal,
+                               int rx0, int ry0, int rx1, int ry1,
+                               int& ink, int& outline)
+{
+    const bool raw8 = FmvPaletteIsRaw8(pal);
+
+    // Precompute each index's DISPLAYED RGB + luminance once per frame.
+    int shownR[256], shownG[256], shownB[256], shownLum[256];
+    for (int i = 0; i < 256; ++i) {
+        FmvShownRGB(pal, raw8, i, shownR[i], shownG[i], shownB[i]);
+        shownLum[i] = shownR[i] + shownG[i] + shownB[i];
+    }
+
+    // Histogram the displayed luminance of the pixels behind the caption.
+    int bgLum[768] = {0};
+    int hist[256] = {0};
+    int total = 0;
+    if (buffer) {
+        if (rx0 < 0) rx0 = 0;
+        if (ry0 < 0) ry0 = 0;
+        if (rx1 > 320) rx1 = 320;
+        if (ry1 > 200) ry1 = 200;
+        for (int y = ry0; y < ry1; ++y) {
+            const unsigned char* row = buffer + y * 320;
+            for (int x = rx0; x < rx1; ++x) {
+                const int j = row[x];
+                ++hist[j];
+                int l = shownLum[j];
+                if (l < 0) l = 0; else if (l > 767) l = 767;
+                ++bgLum[l];
+                ++total;
             }
         }
     }
 
-    if (valid) {
-        fmvtrace::Palette(pal);
-        // The game masks each palette byte with 0x3F and scales 6-bit -> 8-bit
-        // before installing it (Check_VQ_Palette_Set at 0x1400B6840). Mirror
-        // that so our chosen index matches what the decoder actually displays.
-        int r41 = (pal[41 * 3] & 0x3f) * 4;
-        int g41 = (pal[41 * 3 + 1] & 0x3f) * 4;
-        int b41 = (pal[41 * 3 + 2] & 0x3f) * 4;
-
-        int best = -1, bestScore = -1;
-        int dark = 0, darkScore = 0x7fffffff;
-        int brightCount = 0, darkCount = 0;
+    const int prev = g_fmvInk;
+    int best = -1;
+    double bestScore = -1e18;
+    int bestGreen = 0, bestNear = 0, bestLum = 0;
+    for (int i = 0; i < 256; ++i) {
+        const int lum = shownLum[i];
+        const int g = shownG[i];
+        const int rb = shownR[i] > shownB[i] ? shownR[i] : shownB[i];
+        const int greenness = g - rb;              // >0 means green-dominant
+        if (greenness < 48) continue;              // must be clearly GREEN
+        const int freqPerMille = total ? hist[i] * 1000 / total : 0;
+        // Bright green wins: prefer a strong G channel, reward saturation,
+        // and avoid a green that is common behind the caption band.
+        double score = g + greenness * 0.35 - freqPerMille * 4.0;
+        if (i == prev) score += 60.0;              // hysteresis: no flicker
+        if (score > bestScore) {
+            bestScore = score; best = i;
+            bestGreen = greenness; bestLum = lum;
+            bestNear = freqPerMille / 10;
+        }
+    }
+    if (best < 0) {
+        // No green-dominant entry this frame (rare): use the brightest
+        // non-black index rather than leaving the caption dark.
         for (int i = 0; i < 256; ++i) {
-            const int r = (pal[i * 3] & 0x3f) * 4;
-            const int g = (pal[i * 3 + 1] & 0x3f) * 4;
-            const int b = (pal[i * 3 + 2] & 0x3f) * 4;
-            const int lum = r + g + b;
-            if (lum > 300) ++brightCount;
-            if (lum < 60)  ++darkCount;
-            if (lum < darkScore) { darkScore = lum; dark = i; }
-            // Warm bright (yellow/cream) reads best on both flesh tones and
-            // night footage. Require decent red+green and a blue deficit.
-            if (r >= 150 && g >= 130 && r + g - b > bestScore) {
-                bestScore = r + g - b;
-                best = i;
-            }
+            const int lum = shownLum[i];
+            if (lum < 120) continue;
+            const int freqPerMille = total ? hist[i] * 1000 / total : 0;
+            double score = lum - freqPerMille * 3.0;
+            if (i == prev) score += 40.0;
+            if (score > bestScore) { bestScore = score; best = i; bestLum = lum; }
         }
-        // A plausible palette has both dark and bright entries. Reject random
-        // data so a stale pointer can never corrupt caption colours.
-        if (best >= 0 && brightCount >= 4 && darkCount >= 4) {
-            g_fmvInk = best;
-            g_fmvOutline = dark;
-            static int logged = 0;
-            if (logged++ < 4) {
-                Log("FMV PAL pp=%p idx41=(%d,%d,%d) ink=%d outline=%d bright=%d dark=%d",
-                    (void*)pp, r41, g41, b41, best, dark, brightCount, darkCount);
-            }
-        } else {
-            static int bad = 0;
-            if (bad++ < 4) {
-                Log("FMV PAL REJECT pp=%p idx41=(%d,%d,%d) bright=%d dark=%d",
-                    (void*)pp, r41, g41, b41, brightCount, darkCount);
-            }
-        }
-    } else {
-        static int novalid = 0;
-        if (novalid++ < 4) Log("FMV PAL UNAVAILABLE pp=%p", (void*)pp);
     }
+    // Outline: darkest DISPLAYED colour that is also rare behind the caption.
+    int out = 0, outScore = 0x7fffffff;
+    for (int i = 0; i < 256; ++i) {
+        const int lum = shownLum[i];
+        const int freqPerMille = total ? hist[i] * 1000 / total : 0;
+        const int s = lum + freqPerMille * 3;
+        if (s < outScore) { outScore = s; out = i; }
+    }
+
+    if (best >= 0) {
+        ink = g_fmvInk = best;
+        outline = g_fmvOutline = out;
+        // Log first frames, every colour change, and a periodic heartbeat.
+        static int logged = 0;
+        static int lastR = -1, lastG = -1, lastB = -1;
+        const int seq = logged++;
+        const bool changed = (shownR[best] != lastR || shownG[best] != lastG ||
+                              shownB[best] != lastB);
+        if (seq < 12 || changed || (seq % 60 == 0)) {
+            Log("FMV GREEN n=%d ink=%d shown=%02x%02x%02x lum=%d green=%d near=%d%% outline=%d raw8=%d",
+                seq, best, shownR[best], shownG[best], shownB[best], bestLum,
+                bestGreen, bestNear, out, raw8 ? 1 : 0);
+            lastR = shownR[best]; lastG = shownG[best]; lastB = shownB[best];
+        }
+        (void)total;
+    }
+}
+
+static void FmvPickInk(unsigned char* buffer, int& ink, int& outline)
+{
+    unsigned char pal[768];
+    if (buffer && FmvReadCurrentPalette(pal)) {
+        fmvtrace::Palette(pal);
+        // Caption band: worst-case 3 lines of 12px above the 24px bottom margin.
+        FmvPickInkByRegion(buffer, pal, 16, 140, 304, 176, ink, outline);
+        return;
+    }
+    static int novalid = 0;
+    if (novalid++ < 4) Log("FMV PAL UNAVAILABLE");
     ink = g_fmvInk;
     outline = g_fmvOutline;
+}
+
+// The launcher writes VC_I18N_FMV_OUTLINE from td_launcher.ini [Launcher]
+// FmvOutline. Default here is 1 (original look) when the DLL is used outside
+// the launcher; the launcher ships with 0 so the outline-free effect can be
+// previewed immediately.
+static bool FmvOutlineEnabled()
+{
+    static int cached = -1;
+    if (cached < 0) {
+        char v[16] = { 0 };
+        GetEnvironmentVariableA("VC_I18N_FMV_OUTLINE", v, sizeof(v));
+        cached = (v[0] == 0 || (v[0] != '0' && _stricmp(v, "off") != 0)) ? 1 : 0;
+    }
+    return cached != 0;
 }
 
 static void FmvDrawSubtitle(unsigned char* buffer, const char* text)
@@ -1725,11 +2239,13 @@ static void FmvDrawSubtitle(unsigned char* buffer, const char* text)
     const int oldFace = vc_i18n::FacePx();
     vc_i18n::SelectFont(12);
 
+    // Dynamic bright GREEN (the 21:48 state the user approved): pick the
+    // brightest clearly-green index from the current frame each time. The
+    // index changes per frame but the visible colour stays vivid green and
+    // the strokes stay continuous (a cold index such as 255 gets diluted to
+    // dots by the game's 2x interpolation table).
     int ink = 255, outline = 0;
-    FmvPickInk(ink, outline);
-    // Do NOT dereference the VQPalette global here. It can be NULL or stale on
-    // the first decoded frame and reading through it was the crash cause.
-    // Fixed indices plus an explicit s.color mean Draw() never needs a palette.
+    FmvPickInk(buffer, ink, outline);
 
     vc_i18n::Surface s;
     s.pixels = buffer;
@@ -1761,15 +2277,18 @@ static void FmvDrawSubtitle(unsigned char* buffer, const char* text)
         const int w = static_cast<int>(vc_i18n::Measure(lines[i].c_str()));
         int x = (320 - w) / 2;
         if (x < 2) x = 2;
-        // Eight-neighbour outline, then the face. A thick dark ring is what
-        // keeps the caption readable after the game's 2x interpolation blurs
-        // the indexed 320x200 frame.
-        s.color = outline;
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                if (dx == 0 && dy == 0) continue;
-                vc_i18n::Draw(s, lines[i].c_str(), x + dx, y + dy);
-            }
+        // Single-pixel LOWER-RIGHT drop shadow, then the face. The old
+        // 8-neighbour ring surrounded the glyph on all sides; after the
+        // game's 2x interpolation it swallowed the strokes and looked blurry.
+        // A 3-point lower-right shadow leaves the top/left edges of every
+        // stroke completely clean, so the caption stays razor sharp while
+        // still gaining a dark outline against bright footage (explosions,
+        // desert, fire). FmvOutline=0 skips it for comparison.
+        if (FmvOutlineEnabled()) {
+            s.color = outline;
+            vc_i18n::Draw(s, lines[i].c_str(), x + 1, y + 1);
+            vc_i18n::Draw(s, lines[i].c_str(), x + 1, y);
+            vc_i18n::Draw(s, lines[i].c_str(), x, y + 1);
         }
         s.color = ink;
         vc_i18n::Draw(s, lines[i].c_str(), x, y);
@@ -1798,13 +2317,86 @@ static void Hooked_PlayMovie(const char* name, uint64_t theme, bool clrscrn)
     vc_i18n::ClearFmvMovie();
 }
 
+// Forward declaration: VQA_Open installs the DrawerCallback hook that calls
+// into Hooked_VQCallBack, so it needs the callback's address here.
+static int Hooked_VQCallBack(unsigned char* buffer, int frame);
+
+// VQA_Open(handle, name, config): remember which VQA file a handle was opened
+// for. The choose-side intro opens GDI1.VQA / NOD1PRE.VQA once, holds the
+// handle across the whole selection animation, then plays it via VQA_Play.
+// That path never enters Play_Movie, so this handle->name map is the only way
+// to know the movie when VQA_Play fires later.
+static int Hooked_VQAOpen(void* handle, const char* name, void* config)
+{
+    // Remember the live VQAHandle: this is the compiler-agnostic anchor the
+    // subtitle colour picker uses to locate the movie's palette at runtime.
+    // A new handle means a new movie/palette, so restart the colour sampling.
+    if (handle) {
+        g_fmvHandle = handle;
+        FmvResetPaletteSamples();
+    }
+    if (!g_origVQAOpen) return 0;
+    // --- Runtime DrawerCallback hook (compiler-agnostic) -------------------
+    // `config` is `&AnimControl`, a VQAConfig* whose field 0 is DrawerCallback
+    // (== VQ_Call_Back). VQA_Open copies config into handle->Config, and the
+    // decoder later calls handle->Config.DrawerCallback once per frame. By
+    // replacing config[0] BEFORE the original copies it, our callback runs on
+    // every build -- no static VQ_Call_Back signature needed (fixes GCC).
+    // VQA_Open is called again for each movie but AnimControl is a single
+    // global, so guard against re-wrapping our own pointer.
+    if (config) {
+        void** fields = reinterpret_cast<void**>(config);
+        void* cb = fields[0];
+        if (cb && cb != reinterpret_cast<void*>(Hooked_VQCallBack)) {
+            g_origVQCallBackFromConfig = reinterpret_cast<VQCallBackFn>(cb);
+            fields[0] = reinterpret_cast<void*>(Hooked_VQCallBack);
+            static int logged = 0;
+            if (logged++ < 4) Log("VQAOpen DrawerCallback hooked cb=%p -> %p",
+                                  cb, reinterpret_cast<void*>(Hooked_VQCallBack));
+        }
+    }
+    int rc = hook::CallOriginal(g_hookVQAOpen, g_origVQAOpen, handle, name, config);
+    // Record on success (VQA open returns 0 on success). Even a failed record
+    // is harmless: VQA_Play is never called on a failed handle.
+    if (rc == 0 && handle && name && *name) {
+        g_vqaHandleNames[handle] = name;
+        Log("VQAOpen h=%p name=[%s] rc=%d", handle, name, rc);
+    }
+    return rc;
+}
+
+// VQA_Play(handle, mode): set the FMV subtitle movie slot from the handle's
+// recorded name BEFORE the decoder starts calling VQ_Call_Back. This is the
+// missing half of the subtitle wiring -- Hooked_PlayMovie only covers movies
+// launched by name, while the choose-side intro launches by pre-opened handle.
+static int Hooked_VQAPlay(void* handle, int mode)
+{
+    if (vc_i18n::Active()) {
+        std::unordered_map<void*, std::string>::iterator it = g_vqaHandleNames.find(handle);
+        if (it != g_vqaHandleNames.end()) {
+            int loaded = vc_i18n::LoadFmvMovie(it->second.c_str()) ? 1 : 0;
+            Log("VQAPlay h=%p name=[%s] subs=%d", handle, it->second.c_str(), loaded);
+        } else {
+            Log("VQAPlay h=%p NO NAME MAPPED", handle);
+        }
+    }
+    if (!g_origVQAPlay) return 0;
+    return hook::CallOriginal(g_hookVQAPlay, g_origVQAPlay, handle, mode);
+}
+
 static int Hooked_VQCallBack(unsigned char* buffer, int frame)
 {
     // Draw timed Chinese subtitles directly into the VQA frame buffer before
     // the game's 2x scale. VC_I18N_FMV_TEST forces a fixed caption on every
     // frame for diagnosis; otherwise the frame-number index into fmv_zh-cn.tsv
     // decides. Movies with no translated row draw nothing.
-    if (buffer && vc_i18n::Active() && g_hookPlayMovie.installed) {
+    // Gate on the FMV subtitle slot, NOT on PlayMovie hook installation.
+    // PlayMovie is only one way a movie name reaches the slot; the choose-side
+    // intro sets it via VQA_Play. On builds where PlayMovie can't be located
+    // (e.g. GCC until its signature is universalized), requiring it here would
+    // wrongly suppress captions even though VQA_Play loaded them.
+    const bool fmvSlotReady = vc_i18n::FmvCurrentMovie()[0] != '\0';
+    if (buffer && vc_i18n::Active() && (g_hookPlayMovie.installed || fmvSlotReady)) {
         static const char* test = getenv("VC_I18N_FMV_TEST");
         if (test && *test) {
             FmvDrawSubtitle(buffer, "过场字幕测试 中文 ABC 123");
@@ -1816,6 +2408,18 @@ static int Hooked_VQCallBack(unsigned char* buffer, int frame)
             fmvtrace::Frame(frame, text ? text : "", buffer, g_fmvInk, g_fmvOutline);
             if (text && *text) FmvDrawSubtitle(buffer, text);
         }
+    }
+    // Prefer the runtime-discovered callback (function-pointer replacement
+    // path, works on GCC where no static VQ_Call_Back signature exists).
+    if (g_origVQCallBackFromConfig) {
+        // On MSVC a code detour may ALSO be installed on this same function.
+        // Calling the original through it must temporarily unpatch, otherwise
+        // we re-enter this detour -> infinite recursion.
+        if (g_hookVQCallBack.installed &&
+            reinterpret_cast<void*>(g_origVQCallBackFromConfig) == g_hookVQCallBack.target) {
+            return hook::CallOriginal(g_hookVQCallBack, g_origVQCallBackFromConfig, buffer, frame);
+        }
+        return g_origVQCallBackFromConfig(buffer, frame);
     }
     if (!g_origVQCallBack) return 0;
     return hook::CallOriginal(g_hookVQCallBack, g_origVQCallBack, buffer, frame);
@@ -2008,29 +2612,19 @@ static void RegisterStatPrintObject(void* self, int side)
 static void* Hooked_ScorePrintCtor(void* self, uint64_t string_or_id, int x, int y,
                                    const void* palette, int background)
 {
-    // Map captions can be constructed from a literal pointer (the id overload
-    // is not used on the map screen). Capture it here as a second, independent
-    // trigger in case Extract_String was bypassed by a future build.
-    if (string_or_id > 0x10000 && g_moduleBase && g_sym.tdMapLayoutValid) {
-        const uint64_t rva = string_or_id - g_moduleBase;
-        for (size_t i = 0; i < sizeof(kMapCaps) / sizeof(kMapCaps[0]); ++i) {
-            if (rva == kMapCaps[i].rva) {
-                g_mapCaptionText = kMapCaps[i].zh;
-                if ((int)i + 742 != g_mapCaptionId) {
-                    g_mapCaptionDrawn = false;
-                    g_mapCaptionId = (int)i + 742;
-                    ++g_mapCaptionSerial;
-                    Log("MAPCTOR ptr[%d] x=%d y=%d", (int)i, x, y);
-                }
-                break;
-            }
+    // Secondary trigger on builds with a ScorePrintCtor hook: construct from
+    // a literal pointer or id. Recognition is by English content / stable id,
+    // never by an EXE RVA.
+    if (string_or_id > 0x10000) {
+        const int capIdx = MapCaptionIndex(reinterpret_cast<const char*>(string_or_id));
+        if (capIdx >= 0) {
+            ArmMapCaption(capIdx, "CTOR");
+            Log("MAPCTOR ptr[%d] x=%d y=%d", capIdx, x, y);
         }
-    } else if (string_or_id >= 742 && string_or_id <= 748) {
-        g_mapCaptionText = kMapCaps[string_or_id - 742].zh;
-        if ((int)string_or_id != g_mapCaptionId) {
-            g_mapCaptionDrawn = false;
-            g_mapCaptionId = (int)string_or_id;
-            ++g_mapCaptionSerial;
+    } else {
+        const int capIdx = MapCaptionIndexForId(static_cast<int>(string_or_id));
+        if (capIdx >= 0) {
+            ArmMapCaption(capIdx, "CTOR");
             Log("MAPCTOR id=%llu x=%d y=%d", (unsigned long long)string_or_id, x, y);
         }
     }
@@ -2102,6 +2696,20 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
 {
     if (!string || !g_origBufferPrint) return 0;
 
+    // Record each distinct caller of the byte-wise typewriter ONCE. On builds
+    // where BGMessageBox cannot be located this is how its code site is
+    // recovered from a real gameplay trace (no guessing / no exe patching).
+    if (string[0] && string[1] == '\0') {
+        static unsigned seen[64];
+        static int seenCount = 0;
+        const unsigned rva = (unsigned)((uint64_t)_ReturnAddress() - g_moduleBase);
+        bool known = false;
+        for (int i = 0; i < seenCount; ++i) if (seen[i] == rva) { known = true; break; }
+        if (!known && seenCount < 64) {
+            seen[seenCount++] = rva;
+            Log("BPBYTE caller=RVA=%04x first=[%02x]", rva, (unsigned char)string[0]);
+        }
+    }
 
     // The vanilla briefing typewriter calls Print() once per byte. Rebuild a
     // UTF-8 codepoint from those calls and paint it as one CJK glyph.
@@ -2154,10 +2762,11 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
     // user's screenshots). We know the exact caption from Extract_String /
     // ScorePrintCtor, so draw it once at the byte position the game chose and
     // swallow the remaining byte/halo passes.
-    // The next Extract_String for a caption re-arms this. Anything else typed
-    // on the caption rows to the right (e.g. the score counter at x=550)
-    // means the caption sequence is over, so stop swallowing byte prints.
-    if (g_mapCaptionText && IsMapCaptionBand(y) && x >= 200
+    // The next caption re-arms this. Anything else typed on the caption rows
+    // to the right (e.g. the score counter at x=550) means the caption
+    // sequence is over. 260 is past the longest raw English caption even at
+    // 2x (35 chars * 6 logical px) but still well before the score counter.
+    if (g_mapCaptionText && IsMapCaptionBand(y) && x >= 260
         && fg == 0 && bg == 0 && string[0] && string[1] == '\0')
         g_mapCaptionText = nullptr;
 
@@ -2168,7 +2777,7 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
     // correct green caption. Once the whole caption has been painted, EVERY
     // single-byte print inside the caption band must be swallowed, regardless
     // of byte value, or partial sequences leak back onto the surface.
-    if (g_mapCaptionText && IsMapCaptionBand(y) && x >= 0 && x < 200
+    if (g_mapCaptionText && IsMapCaptionBand(y) && x >= 0 && x < 260
         && fg == 0 && bg == 0 && string[0] && string[1] == '\0') {
         if (!g_mapCaptionDrawn) {
             g_mapCaptionDrawn = true;
@@ -2428,34 +3037,20 @@ static unsigned Hooked_StringWidth(const char* str)
     if (!vc_i18n::Active())
         return hook::CallOriginal(g_hookStringWidth, g_origStringWidth, str);
     const char* translated = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, str);
+    // GCC has no Extract_String hook: the raw English literal reaches this
+    // hook first. Translate map captions by their stable id before the CJK
+    // early-out so both compilers take the same one-shot paint path.
+    const int capIdx = MapCaptionIndex(str);
+    if (capIdx >= 0) {
+        const char* capZh = MapCaptionTranslation(capIdx, str);
+        if (capZh && *capZh) translated = capZh;
+        ArmMapCaption(capIdx, "SW");
+    }
     bool cjk = false;
     for (const unsigned char* p = reinterpret_cast<const unsigned char*>(translated); *p; ++p) {
         if (*p >= 0x80) { cjk = true; break; }
     }
     if (!cjk) return hook::CallOriginal(g_hookStringWidth, g_origStringWidth, translated);
-
-    // mapsel.cpp:931 types "ANALYZING" from a raw literal, so its
-    // Extract_String(743) only fires in the erase pass -- AFTER the vanilla
-    // typewriter already printed the caption byte-by-byte in the magenta halo
-    // ramp. String_Pixel_Width receives the FULL translated caption from
-    // ScorePrintClass construction (from=857dc), before the first byte is
-    // printed. Arm the one-shot here as an earlier, idempotent trigger so the
-    // caption paints green and complete no matter which lookup path it took.
-    if (vc_i18n::Active() && IsMapCaptionText(translated)) {
-        for (size_t i = 0; i < sizeof(kMapCaps) / sizeof(kMapCaps[0]); ++i) {
-            if (std::strcmp(translated, kMapCaps[i].zh) != 0) continue;
-            const int capId = (int)i + 742;
-            if (capId > g_mapCaptionId || (capId == 742 && g_mapCaptionId > 742)) {
-                g_mapCaptionText = kMapCaps[i].zh;   // stable static storage
-                g_mapCaptionDrawn = false;
-                g_mapCaptionId = capId;
-                ++g_mapCaptionSerial;
-                Log("MAPSW arm id=%d text=[%s] from=%llx", capId, translated,
-                    (unsigned long long)(reinterpret_cast<uint64_t>(_ReturnAddress()) - g_moduleBase));
-            }
-            break;
-        }
-    }
 
     const bool top_tab = IsTopTabLabel(translated);
     int legacy_height = g_sym.FontHeight
@@ -2605,6 +3200,66 @@ static int Hooked_BGMessageBox(const char* msg, int btn1, int btn2)
     return ret;
 }
 
+// ---- hooked INIClass::Get_TextBlock (compiler-agnostic briefing entry) ---
+// GCC builds have neither BGMessageBox nor CharPixelWidth symbols, so the
+// whole-briefing translation path above is unavailable. Instead translate at
+// the INI read: Get_TextBlock(ini, "Briefing", buf, 512) assembles the entire
+// multi-line briefing into `buf`, and our lookup table already normalises the
+// blank/`\r` separators on both sides (vc_i18n::FlattenKey). Rewriting here
+// means the typewriter splits an already-Chinese string, so Buffer_Print's
+// byte-wise UTF-8 reassembly is not needed.
+static char* Hooked_IniTextBlock(void* thisptr, const char* section, char* buffer, int size)
+{
+    if (!g_origIniBrief) return nullptr;
+    char* ret = hook::CallOriginal(g_hookIniBrief, g_origIniBrief,
+                                    thisptr, section, buffer, size);
+    // One-shot diagnostic: prove whether this reader is actually reached on
+    // GCC builds and show the exact bytes/flattened lookup key. Without this
+    // an unmatched briefing is indistinguishable from a missing hook.
+    static int ibCalls = 0;
+    if (ibCalls++ < 12 && buffer && size > 0) {
+        char preview[161];
+        int n = 0;
+        for (const char* q = buffer; *q && n < 160 && (q - buffer) < size; ++q) {
+            const unsigned char c = static_cast<unsigned char>(*q);
+            if (c == '\r' || c == '\n') preview[n++] = ' ';
+            else if (c < 0x20 || c == 0x7f) preview[n++] = '?';
+            else preview[n++] = static_cast<char>(c);
+        }
+        preview[n] = 0;
+        Log("IB call section=[%s] size=%d ret=%p buf=[%s]",
+            section ? section : "(null)", size, (void*)ret, preview);
+    }
+    // The GCC build reads the mission brief from a scenario-specific section
+    // (rsi = scenario short name, e.g. SCG01EA), NOT the literal "Briefing".
+    // The first call uses "Briefing" and produces an empty buffer; the second
+    // call with the scenario name returns the real text. So do NOT filter by
+    // section: translate any text block that matches a known briefing entry.
+    // The translation table only contains full English literals, so a
+    // non-matching block is returned unchanged.
+    if (!buffer || size <= 1 || !buffer[0]) return ret;
+    if (!vc_i18n::Active()) return ret;
+
+    const char* zh = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, buffer);
+    if (!zh || zh == buffer || !strcmp(zh, buffer)) return ret;
+
+    // Keep the translation inside the caller's buffer. The translation table
+    // may return a longer UTF-8 string than the original English; truncate on
+    // a codepoint boundary so the typewriter never sees a broken sequence.
+    size_t want = std::strlen(zh);
+    size_t cap = (size_t)size - 1;
+    if (want > cap) {
+        want = cap;
+        while (want > 0 && (((unsigned char)zh[want] & 0xC0) == 0x80)) --want;
+    }
+    if (want == 0) return ret;
+    const int origBytes = (int)std::strlen(buffer);
+    memcpy(buffer, zh, want);
+    buffer[want] = 0;
+    Log("brief INI translated bytes=%d -> %d", origBytes, (int)want);
+    return ret;
+}
+
 // ---- fatal-exit interception --------------------------------------------
 // The game calls Prog_End(why, true) for many soft failures (CD checks,
 // scenario INI reads, ...). Its "fatal" branch deliberately dereferences
@@ -2726,7 +3381,7 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("ResolveSymbols FAILED - hooks disabled, game runs unmodified");
         return 1;
     }
-    Log("BUILD=2026-12-07-fmv-trace profile=%s BP=%llx(+%d) SW=%llx(+%d) xlat=%llx fh=%llx",
+    Log("BUILD=2026-12-08-vqa-open-hook profile=%s BP=%llx(+%d) SW=%llx(+%d) xlat=%llx fh=%llx",
         SymbolProfileName(g_sym.profile),
         (unsigned long long)g_sym.BufferPrint, g_sym.bpPatchSize,
         (unsigned long long)g_sym.StringPixelWidth, g_sym.swPatchSize,
@@ -2734,15 +3389,8 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         (unsigned long long)g_sym.FontHeight);
 
     // Initialise the CJK engine BEFORE hooks can fire.
-    // Map captions are written into hard-coded RVA slots (0x0E45xx) that are
-    // only valid for the hand-verified Steam TD exe. On a rebuilt/upgraded exe
-    // those addresses point elsewhere and writing CJK bytes there would
-    // corrupt code/data. Skip the patch on any unverified build; UI hooks
-    // still run and the game falls back to its original English captions.
-    if (g_sym.tdMapLayoutValid)
-        PatchMapCaptions();
-    else
-        Log("MAPCAP SKIPPED - unverified exe layout, leaving captions untouched");
+    // Map captions are now translated purely by content inside the generic
+    // hooks; the EXE image is never written and no RVA profile is needed.
     SetI18nDir();
     bool ok = vc_i18n::AutoInit();
     Log("base=%p BufferPrint=%llx active=%d", (void*)base,
@@ -2792,6 +3440,20 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         }
     } else {
         Log("BGMessageBox support unavailable for this build");
+    }
+
+    // Compiler-agnostic briefing path: translate the whole text block at the
+    // INI reader. Works on GCC where BGMessageBox/CharPixelWidth are absent.
+    if (g_sym.IniBrief && g_sym.ibPatchSize >= 14) {
+        if (hook::Install(g_hookIniBrief, reinterpret_cast<void*>(g_sym.IniBrief),
+                          reinterpret_cast<void*>(Hooked_IniTextBlock), g_sym.ibPatchSize)) {
+            g_origIniBrief = reinterpret_cast<IniTextBlockFn>(g_sym.IniBrief);
+            Log("IniBrief hook installed at %llx", (unsigned long long)g_sym.IniBrief);
+        } else {
+            Log("IniBrief hook failed");
+        }
+    } else {
+        Log("IniBrief symbol unavailable for this build");
     }
 
     // Optional third hook: swallow the game's deliberate fatal-error crash.
@@ -2948,6 +3610,32 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
     } else {
         Log("VQCallBack/VQPalettePtr unavailable for this build");
     }
+    // VQA_Open / VQA_Play: cover movies played directly from a pre-opened
+    // handle (choose-side GDI1/NOD1 intro), which bypass Play_Movie entirely.
+    if (g_sym.VQAOpen && g_sym.vqaOpenPatchSize >= 14) {
+        if (hook::Install(g_hookVQAOpen, reinterpret_cast<void*>(g_sym.VQAOpen),
+                          reinterpret_cast<void*>(Hooked_VQAOpen), g_sym.vqaOpenPatchSize)) {
+            g_origVQAOpen = reinterpret_cast<VQAOpenFn>(g_sym.VQAOpen);
+            Log("VQAOpen hook installed at %llx (+%d)",
+                (unsigned long long)g_sym.VQAOpen, g_sym.vqaOpenPatchSize);
+        } else {
+            Log("VQAOpen hook failed");
+        }
+    } else {
+        Log("VQAOpen symbol unavailable for this build");
+    }
+    if (g_sym.VQAPlay && g_sym.vqaPlayPatchSize >= 14) {
+        if (hook::Install(g_hookVQAPlay, reinterpret_cast<void*>(g_sym.VQAPlay),
+                          reinterpret_cast<void*>(Hooked_VQAPlay), g_sym.vqaPlayPatchSize)) {
+            g_origVQAPlay = reinterpret_cast<VQAPlayFn>(g_sym.VQAPlay);
+            Log("VQAPlay hook installed at %llx (+%d)",
+                (unsigned long long)g_sym.VQAPlay, g_sym.vqaPlayPatchSize);
+        } else {
+            Log("VQAPlay hook failed");
+        }
+    } else {
+        Log("VQAPlay symbol unavailable for this build");
+    }
 
     if (g_sym.CcDrawShape && g_sym.ccPatchSize >= 14) {
         if (hook::Install(g_hookCcDrawShape, reinterpret_cast<void*>(g_sym.CcDrawShape),
@@ -2975,16 +3663,18 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("ScorePrintCtor symbol unavailable for this build");
     }
 
-    Log("hooks installed (BufferPrint +%d / StringWidth +%d / CharWidth +%d / BriefMsg +%d / ExtractStr +%d / Hires +%d / Mix +%d / BuildFrame +%d / TextBtn +%d / TextDraw +%d / CcDraw +%d / ScoreCtor +%d / PlayMovie +%d / VQCallBack +%d)",
+    Log("hooks installed (BufferPrint +%d / StringWidth +%d / CharWidth +%d / BriefMsg +%d / ExtractStr +%d / Hires +%d / Mix +%d / BuildFrame +%d / TextBtn +%d / TextDraw +%d / CcDraw +%d / ScoreCtor +%d / PlayMovie +%d / VQCallBack +%d / VQAOpen +%d / VQAPlay +%d)",
         g_sym.bpPatchSize, g_sym.swPatchSize, g_sym.cwPatchSize, g_sym.bgPatchSize,
         g_sym.extractPatchSize, g_sym.hrPatchSize, g_sym.mrPatchSize, g_sym.bfPatchSize,
         g_sym.tbPatchSize, g_sym.tbdPatchSize, g_sym.ccPatchSize, g_sym.spPatchSize,
-        g_sym.pmPatchSize, g_sym.vqPatchSize);
+        g_sym.pmPatchSize, g_sym.vqPatchSize, g_sym.vqaOpenPatchSize, g_sym.vqaPlayPatchSize);
     return 0;
 }
 
 extern "C" __declspec(dllexport) int VC_Inject_Shutdown()
 {
+    hook::Remove(g_hookVQAPlay);
+    hook::Remove(g_hookVQAOpen);
     hook::Remove(g_hookVQCallBack);
     hook::Remove(g_hookPlayMovie);
     hook::Remove(g_hookTextButtonDraw);
@@ -2999,11 +3689,13 @@ extern "C" __declspec(dllexport) int VC_Inject_Shutdown()
     hook::Remove(g_hookForceCD);
     hook::Remove(g_hookProgEnd);
     hook::Remove(g_hookBGMessageBox);
+    hook::Remove(g_hookIniBrief);
     hook::Remove(g_hookCharWidth);
     hook::Remove(g_hookStringWidth);
     hook::Remove(g_hookBufferPrint);
     vc_i18n::Shutdown();
     g_strCache.clear();
+    g_vqaHandleNames.clear();
     g_installed = false;
     return 0;
 }

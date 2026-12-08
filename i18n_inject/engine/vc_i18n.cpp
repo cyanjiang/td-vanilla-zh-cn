@@ -625,6 +625,13 @@ bool TryInitFrom(const std::string& dir, std::string& used_dir)
 
     if (FileExists(slash + "zh-cn.tsv")) {
         LoadTsv(slash + "zh-cn.tsv", NS_TD, g_by_text);
+    } else {
+        // Older deployments store the same data in split tables. Loading them
+        // keeps universal injection working after an exe/compiler swap without
+        // requiring a translation-data migration first.
+        LoadTsv(slash + "ui.tsv", NS_TD, g_by_text);
+        LoadTsv(slash + "td.tsv", NS_TD, g_by_text);
+        LoadTsv(slash + "vc.tsv", NS_TD, g_by_text);
     }
     // FMV subtitles are optional: an absent table simply disables them.
     if (FileExists(slash + "fmv_zh-cn.tsv")) {
