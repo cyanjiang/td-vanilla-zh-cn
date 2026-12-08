@@ -289,6 +289,211 @@ static void Log(const char* fmt, ...)
     if (f) { fprintf(f, "%s\n", buf); fclose(f); }
 }
 
+// ---- Full FMV diagnostic trace -------------------------------------------
+// Writes one JSON-lines file, vc_fmv_trace.jsonl, next to the game exe (the
+// exe's own directory, which we can derive from the module path). It captures
+// everything needed to explain an FMV caption offline:
+//   * PLAY events: the raw name passed to Play_Movie, the exact return address
+//     (so we know whether a movie was launched by level-start, mission replay,
+//     the menu, or an internal call), theme/clrscrn args, and whether a subtitle
+//     table row exists for it.
+//   * FRAME events: for every decoded frame we log frame index, the subtitle
+//     text chosen (or ""), and a 32-bit checksum of the 320x200 framebuffer plus
+//     the palette pointer. A digest changing between frames proves the buffer
+//     is live; the palette pointer shows which VQA palette is installed.
+//   * PAL/FRAMEDUMP: a full 768-byte palette and raw 320x200 indexed frames are
+//     written to vc_fmv_dump_<pid>/ so they can be rebuilt into PNGs offline.
+// All of this is gated by VC_I18N_TRACE (set by the launcher in debug mode) and
+// is read-only with respect to the game -- it never changes what is drawn.
+namespace fmvtrace {
+
+static bool   g_on = false;
+static char   g_dir[MAX_PATH] = {};
+static char   g_path[MAX_PATH] = {};
+static char   g_dumpdir[MAX_PATH] = {};
+static FILE*  g_f = nullptr;
+static int    g_playSeq = 0;
+static int    g_maxFrameEvents = 0;   // budget so a 3000-frame movie cannot flood the log
+static unsigned char g_lastPal[768] = {};
+static bool   g_havePal = false;
+
+// Lower-case, strip path and .vqa extension -- mirrors vc_i18n's normaliser.
+static void NormalizeForDump(const char* name, char* out, size_t cap)
+{
+    if (!name || !*name) { if (cap) out[0] = 0; return; }
+    const char* s = name;
+    const char* slash = strrchr(name, '\\');
+    const char* slash2 = strrchr(name, '/');
+    if (slash2 && (!slash || slash2 > slash)) slash = slash2;
+    if (slash) s = slash + 1;
+    size_t o = 0;
+    for (; *s && o + 1 < cap; ++s) {
+        if (*s == '.') break;
+        char c = *s;
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        out[o++] = c;
+    }
+    out[o] = 0;
+}
+
+static void Init()
+{
+    if (!getenv("VC_I18N_TRACE")) return;
+    char exe[MAX_PATH] = {};
+    GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    char* slash = strrchr(exe, '\\');
+    if (slash) *(slash + 1) = 0; else exe[0] = 0;
+    strncpy_s(g_dir, sizeof(g_dir), exe, _TRUNCATE);
+    _snprintf_s(g_path, sizeof(g_path), _TRUNCATE, "%svc_fmv_trace.jsonl", g_dir);
+    _snprintf_s(g_dumpdir, sizeof(g_dumpdir), _TRUNCATE, "%svc_fmv_dump_%lu", g_dir, GetCurrentProcessId());
+    CreateDirectoryA(g_dumpdir, nullptr);
+    g_f = fopen(g_path, "w"); // truncate stale trace at each launch
+    g_on = g_f != nullptr;
+    if (g_on) {
+        setvbuf(g_f, nullptr, _IONBF, 0); // flush every line: survives abrupt ExitProcess
+        fprintf(g_f, "{\"e\":\"INIT\",\"dir\":\"%s\",\"dump\":\"%s\",\"active\":%d,"
+                     "\"fmvMovies\":%d,\"pid\":%lu}\n",
+                g_dir, g_dumpdir, vc_i18n::Active() ? 1 : 0,
+                (int)vc_i18n::FmvMovieCount(), GetCurrentProcessId());
+    }
+}
+
+// Escape a UTF-8 byte string for use inside a JSON double-quoted value.
+static void JsonEsc(const char* s, char* out, size_t cap)
+{
+    size_t o = 0;
+    if (!s) { if (cap) out[0] = 0; return; }
+    for (const unsigned char* p = (const unsigned char*)s; *p && o + 6 < cap; ++p) {
+        unsigned char c = *p;
+        if (c == '"' || c == '\\') { out[o++] = '\\'; out[o++] = (char)c; }
+        else if (c == '\n') { out[o++] = '\\'; out[o++] = 'n'; }
+        else if (c == '\r') { out[o++] = '\\'; out[o++] = 'r'; }
+        else if (c == '\t') { out[o++] = '\\'; out[o++] = 't'; }
+        else if (c < 0x20) { _snprintf_s(out + o, cap - o, _TRUNCATE, "\\u%04x", c); o += 6; }
+        else out[o++] = (char)c;
+    }
+    out[o] = 0;
+}
+
+static void Raw(const char* event, const char* bodyFmt, ...)
+{
+    if (!g_on || !g_f) return;
+    va_list ap;
+    fprintf(g_f, "{\"e\":\"%s\",\"t\":%llu", event,
+            (unsigned long long)(GetTickCount64()));
+    va_start(ap, bodyFmt);
+    vfprintf(g_f, bodyFmt, ap);
+    va_end(ap);
+    fprintf(g_f, "}\n");
+}
+
+static void Play(const char* name, uint64_t theme, bool clrscrn,
+                 uint64_t retAddr, int loaded)
+{
+    if (!g_on || !g_f) return;
+    ++g_playSeq;
+    g_maxFrameEvents = 0;
+    char n[256], nm[256];
+    JsonEsc(name, n, sizeof(n));
+    NormalizeForDump(name, nm, sizeof(nm));
+    int first = -1, last = -1;
+    vc_i18n::FmvMovieRange(name, first, last);
+    Raw("PLAY",
+        ",\"seq\":%d,\"name\":\"%s\",\"norm\":\"%s\",\"theme\":%llu,\"clrscrn\":%d,"
+        "\"retAbs\":%llx,\"retRVA\":%llx,\"loaded\":%d,\"entries\":%d,"
+        "\"subFirst\":%d,\"subLast\":%d,\"active\":%d",
+        g_playSeq, n, nm, (unsigned long long)theme, clrscrn ? 1 : 0,
+        (unsigned long long)retAddr,
+        retAddr && g_moduleBase ? (unsigned long long)(retAddr - g_moduleBase) : 0ull,
+        loaded, (int)vc_i18n::FmvEntryCount(name), first, last,
+        vc_i18n::Active() ? 1 : 0);
+}
+
+// Read the decoder's current 768-byte palette directly from the VQPalettePtr
+// global. This runs even for movies with NO subtitle row (FmvPickInk is only
+// reached when a caption is drawn), so we can still record which palette each
+// movie installed. SEH + VirtualQuery keep a stale/garbage pointer harmless.
+static bool SnapshotPalette()
+{
+    unsigned char* pp = nullptr;
+    if (g_sym.VQPalettePtr) {
+        __try { pp = *reinterpret_cast<unsigned char**>(g_sym.VQPalettePtr); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { pp = nullptr; }
+    }
+    if (!pp || reinterpret_cast<uintptr_t>(pp) <= 0x10000) return false;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (VirtualQuery(pp, &mbi, sizeof(mbi)) != sizeof(mbi) ||
+        mbi.State != MEM_COMMIT ||
+        reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize < pp + 768)
+        return false;
+    __try { memcpy(g_lastPal, pp, 768); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    g_havePal = true;
+    return true;
+}
+
+// Snapshot once per movie and dump it. `pal`, when non-null, is the already
+// validated copy from FmvPickInk; otherwise we read the global ourselves.
+static void Palette(const unsigned char* pal)
+{
+    if (!g_on) return;
+    static int lastLoggedSeq = -1;
+    bool fresh = false;
+    if (pal) { memcpy(g_lastPal, pal, 768); g_havePal = true; fresh = true; }
+    else fresh = SnapshotPalette();
+    if (!g_havePal) return;
+    if (lastLoggedSeq == g_playSeq) return;
+    lastLoggedSeq = g_playSeq;
+    char path[MAX_PATH];
+    _snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\pal_%02d.bin", g_dumpdir, g_playSeq);
+    FILE* f = fopen(path, "wb");
+    if (f) { fwrite(g_lastPal, 1, 768, f); fclose(f); }
+    Raw("PAL", ",\"seq\":%d,\"p41\":\"%02x%02x%02x%02x%02x%02x\",\"file\":\"pal_%02d.bin\"",
+        g_playSeq,
+        g_lastPal[40*3]&0x3f, g_lastPal[40*3+1]&0x3f, g_lastPal[40*3+2]&0x3f,
+        g_lastPal[41*3]&0x3f, g_lastPal[41*3+1]&0x3f, g_lastPal[41*3+2]&0x3f, g_playSeq);
+}
+
+static void Frame(int frame, const char* text, const unsigned char* buf,
+                  int ink, int outline)
+{
+    if (!g_on || !g_f) return;
+    // Capture the palette on the very first frame of each movie even when no
+    // caption is ever drawn (those movies never reach FmvPickInk).
+    Palette(nullptr);
+    if (g_maxFrameEvents++ >= 400) return;
+    char t[512];
+    JsonEsc(text, t, sizeof(t));
+    uint32_t sum = 0;
+    if (buf) {
+        for (int i = 0; i < 320*200; i += 97) sum = sum * 131u + buf[i];
+    }
+    Raw("FRAME", ",\"seq\":%d,\"frame\":%d,\"text\":\"%s\",\"ink\":%d,\"outline\":%d,"
+                "\"sum\":%u,\"buf\":%llx,\"pal\":%d",
+        g_playSeq, frame, t, ink, outline, (unsigned)sum,
+        (unsigned long long)buf, g_havePal ? 1 : 0);
+    // Dump a few raw frames per movie so captions can be reconstructed offline.
+    // First three decoded frames plus every 60th frame, capped at 12 dumps.
+    static int dumped = 0;
+    static int lastDumpedSeq = -1;
+    if (lastDumpedSeq != g_playSeq) { lastDumpedSeq = g_playSeq; dumped = 0; }
+    bool want = (frame <= 2) || (frame % 60 == 0);
+    if (want && dumped < 12 && buf) {
+        char path[MAX_PATH];
+        _snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\f_%02d_%05d.bin", g_dumpdir, g_playSeq, frame);
+        FILE* f = fopen(path, "wb");
+        if (f) { fwrite(buf, 1, 320*200, f); fclose(f); ++dumped; }
+    }
+}
+
+static void Done()
+{
+    if (g_on && g_f) { fclose(g_f); g_f = nullptr; }
+    g_on = false;
+}
+
+} // namespace fmvtrace
+
 // ---- string-table translation at the source (Extract_String) -------------
 // The score screen and mission-select map print their captions ONE BYTE AT A
 // TIME (score.cpp: localstr[0] = DataPtr[Stage]). By the time Buffer_Print
@@ -1427,17 +1632,91 @@ static void Hooked_TextButtonDraw(void* self, bool forced)
 // The VQA frame is a 320x200 indexed image. Writing here (before the game's
 // 2x interpolation) is the same path a native Westwood caption would use;
 // no external window or overlay is involved.
+// Caption colours are palette INDICES written into the 320x200 VQA frame.
+// Every movie installs its own 256-colour palette, so a fixed index is not
+// safe: index 41 is bright yellow in INTRO2 but pure black in GDI1, which is
+// why level-start captions looked like "no subtitles" on dark footage.
+// We snapshot the palette the decoder installed into our own buffer (SEH +
+// VirtualQuery guarded, so a stale/garbage VQPalette pointer can never fault)
+// and pick a bright warm colour plus the darkest entry for the outline.
+static int  g_fmvInk = 41;      // last known good indices, used as fallback
+static int  g_fmvOutline = 0;
 static void FmvPickInk(int& ink, int& outline)
 {
-    // Fixed body colour. C&C's VQA movies are 320x200 indexed frames whose
-    // palette is installed by the decoder; VQPalette is only valid AFTER the
-    // callback's own Check_VQ_Palette_Set(), and movies that never switch
-    // palette leave that global at garbage. Reading it here crashed or gave a
-    // bogus pointer, so we use fixed indices from the game's standard ramp.
-    // Index 41 is the bright yellow-white the localised UI already uses for
-    // CJK text; index 0 is black for the outline.
-    ink = 41;
-    outline = 0;
+    unsigned char pal[768];
+    unsigned char* pp = nullptr;
+    if (g_sym.VQPalettePtr) {
+        __try {
+            pp = *reinterpret_cast<unsigned char**>(g_sym.VQPalettePtr);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            pp = nullptr;
+        }
+    }
+    bool valid = false;
+    if (pp && reinterpret_cast<uintptr_t>(pp) > 0x10000) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (VirtualQuery(pp, &mbi, sizeof(mbi)) == sizeof(mbi) &&
+            mbi.State == MEM_COMMIT &&
+            reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize >= pp + 768) {
+            __try {
+                memcpy(pal, pp, 768);
+                valid = true;
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                valid = false;
+            }
+        }
+    }
+
+    if (valid) {
+        fmvtrace::Palette(pal);
+        // The game masks each palette byte with 0x3F and scales 6-bit -> 8-bit
+        // before installing it (Check_VQ_Palette_Set at 0x1400B6840). Mirror
+        // that so our chosen index matches what the decoder actually displays.
+        int r41 = (pal[41 * 3] & 0x3f) * 4;
+        int g41 = (pal[41 * 3 + 1] & 0x3f) * 4;
+        int b41 = (pal[41 * 3 + 2] & 0x3f) * 4;
+
+        int best = -1, bestScore = -1;
+        int dark = 0, darkScore = 0x7fffffff;
+        int brightCount = 0, darkCount = 0;
+        for (int i = 0; i < 256; ++i) {
+            const int r = (pal[i * 3] & 0x3f) * 4;
+            const int g = (pal[i * 3 + 1] & 0x3f) * 4;
+            const int b = (pal[i * 3 + 2] & 0x3f) * 4;
+            const int lum = r + g + b;
+            if (lum > 300) ++brightCount;
+            if (lum < 60)  ++darkCount;
+            if (lum < darkScore) { darkScore = lum; dark = i; }
+            // Warm bright (yellow/cream) reads best on both flesh tones and
+            // night footage. Require decent red+green and a blue deficit.
+            if (r >= 150 && g >= 130 && r + g - b > bestScore) {
+                bestScore = r + g - b;
+                best = i;
+            }
+        }
+        // A plausible palette has both dark and bright entries. Reject random
+        // data so a stale pointer can never corrupt caption colours.
+        if (best >= 0 && brightCount >= 4 && darkCount >= 4) {
+            g_fmvInk = best;
+            g_fmvOutline = dark;
+            static int logged = 0;
+            if (logged++ < 4) {
+                Log("FMV PAL pp=%p idx41=(%d,%d,%d) ink=%d outline=%d bright=%d dark=%d",
+                    (void*)pp, r41, g41, b41, best, dark, brightCount, darkCount);
+            }
+        } else {
+            static int bad = 0;
+            if (bad++ < 4) {
+                Log("FMV PAL REJECT pp=%p idx41=(%d,%d,%d) bright=%d dark=%d",
+                    (void*)pp, r41, g41, b41, brightCount, darkCount);
+            }
+        }
+    } else {
+        static int novalid = 0;
+        if (novalid++ < 4) Log("FMV PAL UNAVAILABLE pp=%p", (void*)pp);
+    }
+    ink = g_fmvInk;
+    outline = g_fmvOutline;
 }
 
 static void FmvDrawSubtitle(unsigned char* buffer, const char* text)
@@ -1502,12 +1781,18 @@ static void FmvDrawSubtitle(unsigned char* buffer, const char* text)
 static void Hooked_PlayMovie(const char* name, uint64_t theme, bool clrscrn)
 {
     static int logged = 0;
+    int loaded = 0;
     if (vc_i18n::Active()) {
-        const bool loaded = vc_i18n::LoadFmvMovie(name);
-        if (logged++ < 8) {
-            Log("FMV movie=[%s] subs=%d", name ? name : "(null)", loaded ? 1 : 0);
+        loaded = vc_i18n::LoadFmvMovie(name) ? 1 : 0;
+        if (logged++ < 32) {
+            Log("FMV movie=[%s] subs=%d ret=%llx", name ? name : "(null)", loaded,
+                (unsigned long long)_ReturnAddress());
         }
     }
+    // Full trace: raw name, exact caller RVA, subtitle availability. The return
+    // address identifies who launched this movie (level intro / mission replay
+    // / menu / internal), which is the key question being diagnosed.
+    fmvtrace::Play(name, theme, clrscrn, (uint64_t)_ReturnAddress(), loaded);
     if (!g_origPlayMovie) return;
     hook::CallOriginal(g_hookPlayMovie, g_origPlayMovie, name, theme, clrscrn);
     vc_i18n::ClearFmvMovie();
@@ -1523,8 +1808,12 @@ static int Hooked_VQCallBack(unsigned char* buffer, int frame)
         static const char* test = getenv("VC_I18N_FMV_TEST");
         if (test && *test) {
             FmvDrawSubtitle(buffer, "过场字幕测试 中文 ABC 123");
+            fmvtrace::Frame(frame, "过场字幕测试 中文 ABC 123", buffer, g_fmvInk, g_fmvOutline);
         } else {
             const char* text = vc_i18n::FmvSubtitleAt(frame);
+            // Log EVERY frame's chosen text (or empty) so we can see exactly
+            // which frames had a caption and which buffer/palette was live.
+            fmvtrace::Frame(frame, text ? text : "", buffer, g_fmvInk, g_fmvOutline);
             if (text && *text) FmvDrawSubtitle(buffer, text);
         }
     }
@@ -2437,7 +2726,7 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("ResolveSymbols FAILED - hooks disabled, game runs unmodified");
         return 1;
     }
-    Log("BUILD=2026-12-07-nod-unify profile=%s BP=%llx(+%d) SW=%llx(+%d) xlat=%llx fh=%llx",
+    Log("BUILD=2026-12-07-fmv-trace profile=%s BP=%llx(+%d) SW=%llx(+%d) xlat=%llx fh=%llx",
         SymbolProfileName(g_sym.profile),
         (unsigned long long)g_sym.BufferPrint, g_sym.bpPatchSize,
         (unsigned long long)g_sym.StringPixelWidth, g_sym.swPatchSize,
@@ -2458,6 +2747,7 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
     bool ok = vc_i18n::AutoInit();
     Log("base=%p BufferPrint=%llx active=%d", (void*)base,
         (unsigned long long)g_sym.BufferPrint, vc_i18n::Active());
+    fmvtrace::Init();
     if (!ok) return 2;
 
     // Patch sizes are per-build instruction boundaries resolved above.
@@ -2726,6 +3016,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID)
         DisableThreadLibraryCalls(hModule);
         // Main thread is still SUSPENDED here: patching is race-free.
         VC_Inject_Init();
+    } else if (reason == DLL_PROCESS_DETACH) {
+        fmvtrace::Done();
     }
     return TRUE;
 }
