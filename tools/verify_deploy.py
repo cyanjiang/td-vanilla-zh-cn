@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib
 import re
 
-GAME = Path(r"D:\SteamLibrary\steamapps\common\Command & Conquer")
+GAME = Path(r"D:\Games\RTS\WestWood\C&C95")
 PROJ = Path(__file__).resolve().parents[1]
 
 STRONG_RA = re.compile(
@@ -101,7 +101,7 @@ def main():
         print("FAIL fmv_zh-cn.tsv 未部署")
     else:
         lines = fmv.read_text(encoding="utf-8").splitlines()
-        translated = sum(1 for line in lines if line.count("\t") == 5 and line.split("\t")[5])
+        translated = sum(1 for line in lines[1:] if line.count("\t") == 5 and line.split("\t")[5])
         if translated:
             print(f"OK  fmv_zh-cn.tsv 已翻译 {translated} 行")
         else:
