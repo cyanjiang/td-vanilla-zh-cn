@@ -740,9 +740,9 @@
 739	硬件流控制
 740	高级
 741	开场
-742	正在读取图像数据
+742	正在读取图像
 743	正在分析
-744	正在增强图像数据
+744	正在增强图像
 745	正在分离战区
 746	建立标准底图
 747	供视觉参考
@@ -1362,7 +1362,7 @@ ENEMY VEHICLE	敌方载具
 ENEMY:	敌方：
 ENGINEER	工程师
 ENHANCING IMAGE	正在增强图像
-ENHANCING IMAGE DATA	正在增强图像数据
+ENHANCING IMAGE DATA	正在增强图像
 ERIK	埃里克
 ERROR - MODEM DID NOT	错误 - 调制解调器未
 ERROR - MODEM FAILED TO	错误 - 调制解调器未能
@@ -1803,7 +1803,7 @@ RADAR	雷达
 RADIO	电台
 RAIN IN THE NIGHT	夜雨
 REACHING OUT	伸出援手
-READING IMAGE DATA	正在读取图像数据
+READING IMAGE DATA	正在读取图像
 READY	就绪
 REASONABLE	尚可
 RECON	侦察
@@ -2178,6 +2178,7 @@ A nearby GDI base is conducting further ion research. In doing so, they\ruse a l
 We had set up a small recon post in NOD territory, but they captured\rand reinforced it. Getting that post back would be a major coup. An\rMCV and armed convoy are on their way to aid you in establishing a new\rbase. Once established, eliminate all NOD forces in the area.	我们在 NOD 领地设立了一个小型侦察站，却被他们夺取并加固了。\r夺回该站将是一次重大的胜利。一辆 MCV 和一支武装车队正在赶来，\r协助你建立新基地。基地建成后，消灭该地区所有 NOD 部队。
 GDI has pinned us down inside our base, and funds have run out.\rReports have it that GDI is ready to send in Airstrikes to\rfinish us off. The situation looks hopeless...	GDI 把我们困在基地里，资金也已耗尽。\r有情报称 GDI 准备发动空袭，将我们彻底消灭。局势看起来毫无希望……
 Use the units provided to protect the Mobile Construction Vehicle. (MCV)\rYou should then deploy the MCV by double clicking on it. Then you can\rbegin to build up a base. Start with a Power Plant. Finally, search out\rand destroy all enemy Nod units in the surrounding area.	用给你的部队保护移动建设车（MCV）。\r然后双击 MCV 将其展开。\r接着开始建设基地，先建一座发电厂。\r最后搜索并消灭周边地区所有敌军 Nod 部队。
+Use the units provided to protect the Mobile Construction Vehicle (MCV). You should then deploy the MCV by double clicking on it. Then you can begin to build up a base. Start with a Power Plant. Finally, search out and destroy all enemy Nod units in the surrounding area.	用给你的部队保护移动建设车（MCV）。\r然后双击 MCV 将其展开。\r接着开始建设基地，先建一座发电厂。\r最后搜索并消灭周边地区所有敌军 Nod 部队。
 Defend your position, deploy the MCV, then build a sizable force to search\rout and destroy the Nod base in the area. All Nod units and structures must\rbe either destroyed or captured to complete objective.	守住阵地，展开 MCV，然后建立一支可观的部队，\r搜索并摧毁该地区的 Nod 基地。\r必须消灭或占领所有 Nod 单位与建筑才能完成任务。
 Build up forces to destroy Nod base. Once all Nod SAM sites are neutralized\rthen air support will be provided to combat obstacles such as turrets.\rDestroy all units and structures to complete the mission objective.	建立部队摧毁 Nod 基地。\r先摧毁所有 Nod 防空导弹阵地，之后会提供空中支援，\r用来对付炮塔等障碍。摧毁所有单位与建筑以完成任务目标。
 Nod has captured classified GDI property. You must find and retrieve the\rstolen equipment. It is being transported in a shipping crate. Use the\rnew APC to strategically transport infantry through Nod forces.	Nod 窃取了 GDI 的机密财产。你必须找到并夺回被盗装备，\r它正被装在一只货箱里运输。\r利用新型 APC 巧妙地把步兵送过 Nod 防线。

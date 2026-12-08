@@ -18,9 +18,12 @@ struct UniversalProfile {
     // than crashing on a guessed address.
     uint32_t ExtractString, CcDrawShape, MixRetrieve, HiresRetrieve;
     uint32_t ScorePrintCtor, BuildFrame, TextButtonCtor, TextButtonDraw, FrameHeight;
+    uint32_t IniBrief;   // INIClass::Get_TextBlock(section, buf, size) used for Briefing
+    int ibPatch;
     uint32_t PlayMovie, VQCallBack, VQPalettePtr;
+    uint32_t VQAOpen, VQAPlay;   // for movies played from a pre-opened VQA handle
     int esPatch, ccPatch, mrPatch, hrPatch, spPatch, bfPatch, tbPatch, tbdPatch;
-    int pmPatch, vqPatch;
+    int pmPatch, vqPatch, vqaOpenPatch, vqaPlayPatch;
 };
 
 // Scan a 64-bit vanillatd.exe and discover all hook points without any

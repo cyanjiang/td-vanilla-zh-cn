@@ -14,7 +14,7 @@ if errorlevel 1 goto :fail
 rc /nologo /fo td_launcher.res td_launcher.rc
 if errorlevel 1 goto :fail
 
-cl /nologo /EHsc /O2 /DUNICODE /D_UNICODE /utf-8 /Fe:td_launcher.exe td_launcher.cpp universal.cpp td_launcher.res /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib gdi32.lib ole32.lib
+cl /nologo /EHsc /O2 /DUNICODE /D_UNICODE /utf-8 /Fe:td_launcher.exe td_launcher.cpp universal.cpp fontgen.cpp td_launcher.res /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib gdi32.lib ole32.lib
 if errorlevel 1 goto :fail
 echo BUILD_LAUNCHER_OK
 exit /b 0

@@ -58,10 +58,11 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
     int bpPatch = 19, swPatch = 19, cwPatch = 0, bgPatch = 0;
     // True-fix hooks from the launcher's universal profile file.
     uint64_t es = 0, cc = 0, mr = 0, hr = 0, sp = 0, bf = 0, tb = 0, tbd = 0, frh = 0;
-    uint64_t pm = 0, vq = 0, vqpal = 0;
+    uint64_t ib = 0; int ibPatch = 0;
+    uint64_t pm = 0, vq = 0, vqpal = 0, vqaOpen = 0, vqaPlay = 0;
     int esPatch = 0, ccPatch = 0, mrPatch = 0, hrPatch = 0;
     int spPatch = 0, bfPatch = 0, tbPatch = 0, tbdPatch = 0;
-    int pmPatch = 0, vqPatch = 0;
+    int pmPatch = 0, vqPatch = 0, vqaOpenPatch = 0, vqaPlayPatch = 0;
     // -1 = full-length patch (MSVC StringPixelWidth has no RIP-relative op in
     // its prolog). >=0 = stop before that offset and use the 12-byte jump
     // (GCC's SW has a RIP-relative mov at +12). NEVER leave this at 0: the
@@ -92,6 +93,8 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
         else if (!strcmp(p, "ProgEnd"))     { pe = v; }
         else if (!strcmp(p, "BGMessageBox")){ bg = v; }
         else if (!strcmp(p, "bgPatchSize")) { bgPatch = (int)v; }
+        else if (!strcmp(p, "IniBrief"))    { ib = v; }
+        else if (!strcmp(p, "ibPatch"))     { ibPatch = (int)v; }
         else if (!strcmp(p, "ExtractString")) { es = v; }
         else if (!strcmp(p, "esPatch"))       { esPatch = (int)v; }
         else if (!strcmp(p, "CcDrawShape"))   { cc = v; }
@@ -114,6 +117,10 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
         else if (!strcmp(p, "VQCallBack"))    { vq = v; }
         else if (!strcmp(p, "vqPatch"))       { vqPatch = (int)v; }
         else if (!strcmp(p, "VQPalettePtr"))  { vqpal = v; }
+        else if (!strcmp(p, "VQAOpen"))       { vqaOpen = v; }
+        else if (!strcmp(p, "vqaOpenPatch"))  { vqaOpenPatch = (int)v; }
+        else if (!strcmp(p, "VQAPlay"))       { vqaPlay = v; }
+        else if (!strcmp(p, "vqaPlayPatch"))  { vqaPlayPatch = (int)v; }
     }
     fclose(f);
 
@@ -128,6 +135,8 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
     out.ForceCD = cd ? moduleBase + cd : 0;
     out.ProgEnd = pe ? moduleBase + pe : 0;
     out.BGMessageBox = bg ? moduleBase + bg : 0;
+    out.IniBrief = ib ? moduleBase + ib : 0;
+    out.ibPatchSize = ibPatch;
     out.bpPatchSize = bpPatch >= 14 ? bpPatch : 19;
     out.swPatchSize = swPatch >= 14 ? swPatch : 19;
     out.swRipDispOffset = (swRipDisp == 0) ? -1 : swRipDisp; // 0 is never valid
@@ -146,6 +155,8 @@ static bool LoadProfileFile(uint32_t ts, uint32_t img, uint64_t moduleBase,
     out.PlayMovie       = pm  ? moduleBase + pm  : 0;  out.pmPatchSize      = pmPatch;
     out.VQCallBack      = vq  ? moduleBase + vq  : 0;  out.vqPatchSize      = vqPatch;
     out.VQPalettePtr    = vqpal ? moduleBase + vqpal : 0;
+    out.VQAOpen         = vqaOpen ? moduleBase + vqaOpen : 0;  out.vqaOpenPatchSize = vqaOpenPatch;
+    out.VQAPlay         = vqaPlay ? moduleBase + vqaPlay : 0;  out.vqaPlayPatchSize = vqaPlayPatch;
     out.profile = 8; // external profile file
     // External profiles never carry the hand-verified TD map-caption layout.
     out.tdMapLayoutValid = false;
@@ -194,6 +205,11 @@ struct Profile {
     // FMV subtitle hooks and the VQA palette pointer global.
     uint64_t pm, vq, vqpal;
     int pmPatch, vqPatch;
+    // VQA_Open/VQA_Play: needed to set the subtitle movie slot for movies
+    // played directly from a pre-opened handle (choose-side intro), which
+    // never go through Play_Movie.
+    uint64_t vqaOpen, vqaPlay;
+    int vqaOpenPatch, vqaPlayPatch;
 };
 
 
@@ -222,7 +238,11 @@ static const Profile kProfiles[] = {
      0x9e8b0, 0x9ea30, 0x11fd10, 15, 15,
      {0x48,0x89,0x5C,0x24,0x10,0x48,0x89,0x6C},
      {0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74},
-     0x37620, 0x38360, 0x136ef0, 18, 15},
+     0x37620, 0x38360, 0x136ef0, 18, 15,
+     // VQA_Open=0xb6300 (patch 20, boundary after lea rbp,[rcx+0xb8]),
+     // VQA_Play=0xb4a40 (patch 15). Verified by call-site analysis:
+     // VQA_Play has exactly 3 call sites (Play_Movie + Choose_Side GDI/NOD).
+     0xb6300, 0xb4a40, 20, 15},
 
 };
 
@@ -356,11 +376,17 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
         { // FMV hooks: verify the first 8 bytes before patching, like the other detours.
             static const uint8_t pmSig[8] = {0x40,0x53,0x55,0x57,0x48,0x81,0xec,0x40};
             static const uint8_t vqSig[8] = {0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b};
+            static const uint8_t voSig[8] = {0x40,0x53,0x55,0x41,0x57,0x48,0x83,0xec};
+            static const uint8_t vpSig[8] = {0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c};
             out.PlayMovie  = (p.pm && MatchesSig(base + p.pm, pmSig)) ? moduleBase + p.pm : 0;
             out.VQCallBack = (p.vq && MatchesSig(base + p.vq, vqSig)) ? moduleBase + p.vq : 0;
+            out.VQAOpen    = (p.vqaOpen && MatchesSig(base + p.vqaOpen, voSig)) ? moduleBase + p.vqaOpen : 0;
+            out.VQAPlay    = (p.vqaPlay && MatchesSig(base + p.vqaPlay, vpSig)) ? moduleBase + p.vqaPlay : 0;
         }
         out.pmPatchSize = p.pmPatch;
         out.vqPatchSize = p.vqPatch;
+        out.vqaOpenPatchSize = p.vqaOpenPatch;
+        out.vqaPlayPatchSize = p.vqaPlayPatch;
         out.VQPalettePtr = p.vqpal ? moduleBase + p.vqpal : 0;
         out.ScreenWidth = p.screenW ? moduleBase + p.screenW : 0;
         out.tbPatchSize = p.tbPatch;
@@ -370,10 +396,9 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
         out.hrPatchSize = p.hrPatch;
         out.mrPatchSize = p.mrPatch;
         out.profile = i + 1;
-        // Only the hand-verified built-in profile carries the TD map-caption
-        // layout: the fixed 0x0E45xx write slots and the 0x105F68 pointer
-        // table. Signature-scan / external-profile builds MUST NOT write
-        // those addresses -- they point at unrelated code/data in a rebuild.
+        // Legacy field retained for binary compatibility. Map captions are
+        // now recognised by English content only, so no build-specific data
+        // address is trusted or written.
         out.tdMapLayoutValid = (p.ts == 0x6afd74be && p.img == 0x19a000);
         out.valid = true;
         return true;
@@ -452,7 +477,7 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
             for (int k = 0; k < kTdFixSignatureCount; ++k) {
                 if (fixRva[k]) continue;
                 const TdFixSignature& f = kTdFixSignatures[k];
-                uint64_t off = ScanUnique(s, n, f.sig, (int)sizeof(f.sig));
+                uint64_t off = ScanUnique(s, n, f.sig, f.sigLen);
                 if (off != UINT64_MAX) {
                     fixRva[k] = sec->VirtualAddress + off;
                     fixPatch[k] = f.patchSize;
@@ -495,7 +520,7 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
     out.swRipDispOffset = swRip;
     // Signature-discovered true-fix hooks (0 = disabled). Map indices to the
     // kTdFixSignatures order: 0 es,1 cc,2 mr,3 hr,4 frh,5 sp,6 bf,7 tb,8 tbd,
-    // 9 PlayMovie,10 VQCallBack.
+    // 9 PlayMovie,10 VQCallBack,11 VQAOpen,12 VQAPlay.
     auto fixAddr = [&](int k) -> uint64_t { return fixRva[k] ? moduleBase + fixRva[k] : 0; };
     out.ExtractString  = fixAddr(0); out.extractPatchSize = fixPatch[0];
     out.CcDrawShape    = fixAddr(1); out.ccPatchSize      = fixPatch[1];
@@ -508,6 +533,8 @@ bool ResolveSymbols(uint64_t moduleBase, GameSymbols& out)
     out.TextButtonDraw = fixAddr(8); out.tbdPatchSize     = fixPatch[8];
     out.PlayMovie      = fixAddr(9); out.pmPatchSize      = fixPatch[9];
     out.VQCallBack     = fixAddr(10); out.vqPatchSize     = fixPatch[10];
+    out.VQAOpen        = fixAddr(11); out.vqaOpenPatchSize = fixPatch[11];
+    out.VQAPlay        = fixAddr(12); out.vqaPlayPatchSize = fixPatch[12];
     // VQPalettePtr is a data global; signature scan does not guess it.
     // Signature scan never enables the hand-verified TD map-caption layout.
     out.tdMapLayoutValid = false;

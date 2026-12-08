@@ -8,7 +8,7 @@ bkground	45	57		- Thank you.	——谢谢。
 bkground	57	69		- Thank you.	——谢谢。
 bkground	89	134		has one goal eliminate multinational	只有一个目标：消灭跨国恐怖活动，
 bkground	134	169		terrorism in an effort to preserve freedom.	全力捍卫自由。
-bkground	357	401		Brotherhood of Nod, an ancient and secret society.	NODNOD 兄弟会_TMP，一个古老而神秘的组织，
+bkground	357	401		Brotherhood of Nod, an ancient and secret society.	NOD 兄弟会，一个古老而神秘的组织，
 bkground	401	446		maintain strong ties with most global terrorists.	与全球多数恐怖组织保持着密切联系。
 bkground	535	580		By this man, known only as Cain, nods long-	此人仅名凯恩，NOD 的长远……
 bkground	580	624		goals are unknown. However,	目标仍不明。不过，
@@ -145,7 +145,7 @@ gdi15	1025	1070		Or prepare to die trying.	否则就准备战死沙场。
 gdi2	0	30		Good job with the beach head, Commander.	滩头阵地干得漂亮，指挥官。
 gdi2	45	84		Time to bring you up to speed on nods so you know what you're dealing with.	该让你了解一下 NOD，好知道自己在和谁交手。
 gdi2	89	134		This is Kane.	这就是凯恩。
-gdi2	134	179		The self-appointed leader of the Brotherhood of Nod	NODNOD 兄弟会_TMP自封的领袖。
+gdi2	134	179		The self-appointed leader of the Brotherhood of Nod	NOD 兄弟会自封的领袖。
 gdi2	255	275		- Stand by, I'll link us up.	——稍等，我来联机。
 gdi2	294	309		- Condition critical.	——状况危急。
 gdi2	312	342		No one out had this beach bottled up?	你知道为什么 NOD 把这个滩头封得死死的吗？
@@ -264,7 +264,7 @@ gdi9	936	949		Later out.	通话结束。
 gdiend1	52	89		officials have confirmed.	官方已经证实。
 gdiend1	89	134		that Global Defense Initiative assault troops.	全球防御组织突击部队
 gdiend1	134	178		successfully attacked and destroyed the other	成功袭击并摧毁了
-gdiend1	178	223		alleged Sarajevo headquarters of the Brotherhood.	据称是 NODNOD 兄弟会_TMP萨拉热窝总部的设施。
+gdiend1	178	223		alleged Sarajevo headquarters of the Brotherhood.	据称是 NOD 兄弟会萨拉热窝总部的设施。
 gdiend1	223	265		of nod. This ends a three-day seed.	这场持续三天的
 gdiend1	267	312		which saw GDI and nod forces	GDI 与 NOD 部队
 gdiend1	312	357		engaged in mortal combat.	展开生死搏杀。
@@ -298,7 +298,7 @@ gdiend2	45	84		United Nations spokesman have confirmed	联合国发言人已经�
 gdiend2	89	134		that massive destruction to the alleged Sarajevo.	对据称是
 gdiend2	134	178		headquarters of the World Terrorist Organ	世界恐怖组织总部的萨拉热窝地点造成的巨大破坏，
 gdiend2	178	222		organization known as the Brotherhood of	该组织名为
-gdiend2	223	267		not, was the direct result of an ordinary	NODNOD 兄弟会_TMP，其毁灭直接源自
+gdiend2	223	267		not, was the direct result of an ordinary	NOD 兄弟会，其毁灭直接源自
 gdiend2	267	312		orbiting satellite weapon described by a thin	一件轨道卫星武器，有人称其为
 gdiend2	312	342		as an ion cannon.	离子炮。
 gdiend2	357	398		Construction of the site ended a three-day siege.	对目标的打击结束了持续三天的围困。
@@ -406,7 +406,7 @@ nod1	302	312		This is Nikumba.	这是尼昆巴。
 nod1	312	351		and he is causing the brotherhood much grief.	他给NOD 兄弟会添了不少麻烦。
 nod1	357	401		his views do not coincide with ours, and that makes	他的观点与我们不合，因此
 nod1	401	435		and dangerous. Silence him.	他很危险。让他闭嘴。
-nod10a	0	45		GDI and the brother	GDI 与 NODNOD 兄弟会_TMP
+nod10a	0	45		GDI and the brother	GDI 与 NOD 兄弟会
 nod10a	45	89		who view the benefits and the threats of Tiberium.	对泰伯利亚的利弊有着不同的看法。
 nod10a	89	134		differently. They see a scientific	他们看到的是一种科学
 nod10a	134	158		anomaly, like curiosity.	异象，一件奇物。
@@ -423,7 +423,7 @@ nod10a	580	624		and terminate the good doctor before research is completed.	并�
 nod10a	624	669		Once you locate the base, one of your snipes...	找到基地后，你的狙击手……
 nod10a	669	699		The sniper should finish the job.	狙击手会完成剩下的工作。
 nod10a	699	729		Go quickly.	快去。
-nod10b	45	89		GDI and the Brotherhood view the benefits and	GDI 与 NODNOD 兄弟会_TMP对泰伯利亚的利弊
+nod10b	45	89		GDI and the Brotherhood view the benefits and	GDI 与 NOD 兄弟会对泰伯利亚的利弊
 nod10b	89	134		threat of Tiberium differently.	看法不同。
 nod10b	134	171		a scientific anomaly, a curiosity.	他们看到的是科学异象、一件奇物。
 nod10b	178	223		I see the future.	我看到的是未来。

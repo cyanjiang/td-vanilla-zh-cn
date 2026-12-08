@@ -16,6 +16,7 @@ struct GameSymbols {
     uint64_t ProgEnd;           // startup.cpp::Prog_End(why, fatal), 0 if unknown
     uint64_t ForceCD;           // Force_CD_Available(int), 0 if unknown
     uint64_t BGMessageBox;      // scenario.cpp::BGMessageBox(msg, btn1, btn2)
+    uint64_t IniBrief;          // INIClass::Get_TextBlock(ini, "Briefing", buf, size)
     uint64_t VisiblePage;       // GraphicViewPortClass global, 0 if unknown
     uint64_t HiddenPage;        // GraphicViewPortClass global, 0 if unknown
     uint64_t GamePalette;       // PaletteClass (256 RGBClass entries), 0 if unknown
@@ -34,6 +35,10 @@ struct GameSymbols {
     uint64_t PlayMovie;         // tiberiandawn/conquer.cpp::Play_Movie(name, theme, clrscrn)
     uint64_t VQCallBack;        // tiberiandawn/conquer.cpp::VQ_Call_Back(buffer, frame)
     uint64_t VQPalettePtr;      // address of the uint8_t* VQPalette global, 0 if unknown
+    uint64_t VQAOpen;           // common/vqatask.cpp::VQA_Open(handle, name, config), 0 if unknown
+    uint64_t VQAPlay;           // common/vqatask.cpp::VQA_Play(handle, mode), 0 if unknown
+    int      vqaOpenPatchSize;  // instruction boundary for VQA_Open hook
+    int      vqaPlayPatchSize;  // instruction boundary for VQA_Play hook
     int      pmPatchSize;       // instruction boundary for Play_Movie hook
     int      vqPatchSize;       // instruction boundary for VQ_Call_Back hook
     int      ccPatchSize;       // instruction boundary for CC_Draw_Shape hook
@@ -48,11 +53,11 @@ struct GameSymbols {
     int      swPatchSize;       // instruction boundary, >= 14
     int      cwPatchSize;       // instruction boundary, >= 14, 0 if unknown
     int      bgPatchSize;       // instruction boundary, >= 14, 0 if unknown
+    int      ibPatchSize;       // instruction boundary for IniBrief hook
     int      swRipDispOffset;   // start of RIP-relative instruction in SW prolog, or -1
     int      profile;           // 1..6 = known build, 7 = signature scan
-    bool     tdMapLayoutValid;  // true ONLY for the hand-verified built-in TD build;
-                                // gates hard-coded map-caption RVA writes (0x0E45xx)
-                                // and the additional_strings pointer table (0x105F68).
+    bool     tdMapLayoutValid;  // legacy profile fingerprint; no longer used to
+                                // write or read build-specific data addresses.
     bool     valid;
 };
 
