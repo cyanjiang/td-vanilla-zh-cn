@@ -16,7 +16,7 @@
 #pragma comment(lib, "ole32.lib")
 
 static const int WIN_W = 540;
-static const int WIN_H = 502;
+static const int WIN_H = 554;
 
 static const int ID_TITLE  = 1001;
 static const int ID_SUB    = 1002;
@@ -34,6 +34,13 @@ static const int ID_LABEL_FONT = 1013;
 static const int ID_COMBO_FONT = 1014;
 static const int ID_GEN_FONT   = 1015;
 static const int ID_FONT_HINT  = 1016;
+static const int ID_GROUP_GAME = 1017;
+static const int ID_GROUP_FONT = 1018;
+static const int ID_GROUP_OPT  = 1019;
+static const int ID_CHK_AUTOFONT = 1020;
+static const int ID_CHK_TRACE = 1021;
+static const int ID_CHK_OUTLINE = 1022;
+static const int ID_OPT_HINT = 1023;
 static const int ID_BIG    = 2001;
 static const int ID_EN     = 2002;
 static const int ID_HELP   = 2003;
@@ -45,7 +52,7 @@ static HFONT g_fontSub   = nullptr;
 static HFONT g_fontBody  = nullptr;
 static HFONT g_fontBtn   = nullptr;
 static HFONT g_fontSmall = nullptr;
-static HBRUSH g_redBrush = nullptr;
+static HBRUSH g_bannerBrush = nullptr;
 static bool g_ready = false;
 
 // 配置：游戏目录 + 界面语言，保存在启动器同目录的 td_launcher.ini
@@ -57,6 +64,7 @@ static wchar_t g_gameLang[64] = { 0 }; // 游戏内语言包目录名，如 zh-c
 static std::vector<wchar_t*> g_langPacks; // i18n/ 下可用的语言包目录名
 static bool g_trace = false;         // Trace=1 时开启 FMV 全量诊断追踪（调试用）
 static int  g_fmvOutline = 0;        // FmvOutline=1 恢复字幕黑边，默认 0 无黑边
+static wchar_t g_fontGenMode[32] = { 0 }; // FontGen=auto/force/off；保留原值，避免界面回写覆盖手工 force
 static wchar_t g_fontChoice[512] = { 0 }; // 字库字体下拉框当前文本
 
 // 字库字体预设，顺序与 fontgen 默认优先级一致：simsun → simhei → msyh → arial。
@@ -109,6 +117,13 @@ struct UiText {
     const wchar_t* fontTitle;
     const wchar_t* errFontMissing;
     const wchar_t* msgFontDoneFmt;
+    const wchar_t* groupGame;
+    const wchar_t* groupFont;
+    const wchar_t* groupOptions;
+    const wchar_t* chkAutoFont;
+    const wchar_t* chkTrace;
+    const wchar_t* chkOutline;
+    const wchar_t* optionsHint;
 };
 
 static const UiText kZh = {
@@ -150,7 +165,14 @@ static const UiText kZh = {
     L"可下拉选择，也可直接输入 .ttf / .ttc 路径",
     L"字体生成",
     L"找不到该 TTF 文件。\n请从下拉框选择，或输入完整的 .ttf / .ttc 路径。",
-    L"字库已按原样恢复：%d 个字体，%d 个码点。\n笔画与大小沿用基准字库，仅补入译文新增的字；原字库已备份。"
+    L"字库已按原样恢复：%d 个字体，%d 个码点。\n笔画与大小沿用基准字库，仅补入译文新增的字；原字库已备份。",
+    L"游戏与语言",
+    L"字库",
+    L"运行选项",
+    L"启动时自动补全字库（仅补缺字）",
+    L"FMV 诊断追踪（调试用，会写日志）",
+    L"FMV 字幕黑边",
+    L"追踪仅用于排查问题，日常游玩建议关闭"
 };
 
 static const UiText kEn = {
@@ -192,7 +214,14 @@ static const UiText kEn = {
     L"Pick a preset, or type a .ttf / .ttc path",
     L"Font Generation",
     L"TTF file not found.\nPick one from the list, or type a full .ttf / .ttc path.",
-    L"Fonts restored from reference: %d files, %d code points.\nStroke and size kept from the reference fonts; only new characters were added."
+    L"Fonts restored from reference: %d files, %d code points.\nStroke and size kept from the reference fonts; only new characters were added.",
+    L"Game & Language",
+    L"Font",
+    L"Options",
+    L"Auto font completion at startup (missing glyphs only)",
+    L"FMV diagnostic trace (debug log)",
+    L"FMV subtitle outline",
+    L"Trace is for troubleshooting; leave off for normal play"
 };
 
 static const UiText& T() { return g_lang == 0 ? kZh : kEn; }
@@ -252,6 +281,8 @@ static void LoadConfig() {
                              g_gameLang, 64, g_iniPath);
     g_trace = GetPrivateProfileIntW(L"Launcher", L"Trace", 0, g_iniPath) != 0;
     g_fmvOutline = GetPrivateProfileIntW(L"Launcher", L"FmvOutline", 0, g_iniPath) ? 1 : 0;
+    GetPrivateProfileStringW(L"Launcher", L"FontGen", L"auto",
+                             g_fontGenMode, 32, g_iniPath);
 
     GetPrivateProfileStringW(L"Launcher", L"FontUiChoice", L"",
                              g_fontChoice, 512, g_iniPath);
@@ -281,6 +312,9 @@ static void SaveConfig() {
     WritePrivateProfileStringW(L"Launcher", L"Language",
                                g_lang ? L"1" : L"0", g_iniPath);
     WritePrivateProfileStringW(L"Launcher", L"GameLang", g_gameLang, g_iniPath);
+    WritePrivateProfileStringW(L"Launcher", L"Trace", g_trace ? L"1" : L"0", g_iniPath);
+    WritePrivateProfileStringW(L"Launcher", L"FmvOutline", g_fmvOutline ? L"1" : L"0", g_iniPath);
+    WritePrivateProfileStringW(L"Launcher", L"FontGen", g_fontGenMode, g_iniPath);
     WritePrivateProfileStringW(L"Launcher", L"FontUiChoice", g_fontChoice, g_iniPath);
 }
 
@@ -608,6 +642,19 @@ static void RefreshUI(HWND hwnd) {
     SetWindowTextW(Child(hwnd, ID_LABEL_FONT), t.labelFont);
     SetWindowTextW(Child(hwnd, ID_GEN_FONT), t.btnGenFont);
     SetWindowTextW(Child(hwnd, ID_FONT_HINT), t.fontHint);
+    SetWindowTextW(Child(hwnd, ID_GROUP_GAME), t.groupGame);
+    SetWindowTextW(Child(hwnd, ID_GROUP_FONT), t.groupFont);
+    SetWindowTextW(Child(hwnd, ID_GROUP_OPT), t.groupOptions);
+    SetWindowTextW(Child(hwnd, ID_CHK_AUTOFONT), t.chkAutoFont);
+    SetWindowTextW(Child(hwnd, ID_CHK_TRACE), t.chkTrace);
+    SetWindowTextW(Child(hwnd, ID_CHK_OUTLINE), t.chkOutline);
+    SetWindowTextW(Child(hwnd, ID_OPT_HINT), t.optionsHint);
+    SendMessageW(Child(hwnd, ID_CHK_AUTOFONT), BM_SETCHECK,
+                 _wcsicmp(g_fontGenMode, L"off") != 0 ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(Child(hwnd, ID_CHK_TRACE), BM_SETCHECK,
+                 g_trace ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(Child(hwnd, ID_CHK_OUTLINE), BM_SETCHECK,
+                 g_fmvOutline ? BST_CHECKED : BST_UNCHECKED, 0);
 
     // 下拉框项跟随语言，但不要触发 CBN_SELCHANGE 递归
     HWND combo = Child(hwnd, ID_COMBO_LANG);
@@ -811,6 +858,24 @@ static HWND AddButton(HWND parent, int id, const wchar_t* text, int x, int y, in
     return c;
 }
 
+static HWND AddGroupBox(HWND parent, int id, const wchar_t* text, int x, int y, int w, int h, HFONT font) {
+    HWND c = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
+                             x, y, w, h, parent, (HMENU)(INT_PTR)id, nullptr, nullptr);
+    SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
+    return c;
+}
+
+static HWND AddCheckbox(HWND parent, int id, const wchar_t* text, int x, int y, int w, int h, HFONT font) {
+    HWND c = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+                             x, y, w, h, parent, (HMENU)(INT_PTR)id, nullptr, nullptr);
+    SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
+    return c;
+}
+
+static bool Checked(HWND hwnd, int id) {
+    return SendMessageW(Child(hwnd, id), BM_GETCHECK, 0, 0) == BST_CHECKED;
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
@@ -819,50 +884,63 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_fontBody  = MakeFont(11, FW_NORMAL, L"Microsoft YaHei UI");
         g_fontBtn   = MakeFont(13, FW_BOLD, L"Microsoft YaHei UI");
         g_fontSmall = MakeFont(10, FW_NORMAL, L"Microsoft YaHei UI");
-        g_redBrush  = CreateSolidBrush(RGB(150, 28, 28));
+        // TD 主题：亮绿横幅（与图标一致）
+        g_bannerBrush = CreateSolidBrush(RGB(0, 200, 0));
         CheckReady();
 
-        AddStatic(hwnd, ID_TITLE, L"", 0, 0, WIN_W - 16, 58, g_fontTitle, SS_CENTERIMAGE);
-        AddStatic(hwnd, ID_SUB, L"", 0, 58, WIN_W - 16, 26, g_fontSub, SS_CENTERIMAGE);
+        AddStatic(hwnd, ID_TITLE, L"", 0, 0, WIN_W - 16, 50, g_fontTitle, SS_CENTERIMAGE);
+        AddStatic(hwnd, ID_SUB, L"", 0, 50, WIN_W - 16, 22, g_fontSub, SS_CENTERIMAGE);
 
-        AddStatic(hwnd, ID_STATUS, L"", 24, 100, 480, 24, g_fontBody);
-        AddStatic(hwnd, ID_LABEL_DIR, L"", 24, 136, 76, 22, g_fontBody, SS_CENTERIMAGE);
+        AddStatic(hwnd, ID_STATUS, L"", 24, 80, 480, 20, g_fontBody);
+
+        // 游戏与语言
+        AddGroupBox(hwnd, ID_GROUP_GAME, L"", 16, 108, 500, 118, g_fontBody);
+        AddStatic(hwnd, ID_LABEL_DIR, L"", 28, 126, 76, 20, g_fontBody, SS_CENTERIMAGE);
         CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-            104, 135, 320, 24, hwnd, (HMENU)(INT_PTR)ID_EDIT_DIR, nullptr, nullptr);
+            110, 125, 300, 22, hwnd, (HMENU)(INT_PTR)ID_EDIT_DIR, nullptr, nullptr);
         SendMessageW(Child(hwnd, ID_EDIT_DIR), WM_SETFONT, (WPARAM)g_fontSmall, TRUE);
-        AddButton(hwnd, ID_BROWSE, L"", 432, 134, 84, 26, g_fontSmall);
+        AddButton(hwnd, ID_BROWSE, L"", 418, 124, 84, 24, g_fontSmall);
 
-        AddStatic(hwnd, ID_INFO1, L"", 24, 170, 480, 20, g_fontSmall);
-        AddStatic(hwnd, ID_INFO2, L"", 24, 192, 480, 20, g_fontSmall);
+        AddStatic(hwnd, ID_INFO1, L"", 28, 144, 460, 14, g_fontSmall);
+        AddStatic(hwnd, ID_INFO2, L"", 28, 158, 460, 14, g_fontSmall);
 
-        AddStatic(hwnd, ID_LABEL_LANG, L"", 24, 222, 76, 22, g_fontBody, SS_CENTERIMAGE);
+        AddStatic(hwnd, ID_LABEL_LANG, L"", 28, 180, 76, 20, g_fontBody, SS_CENTERIMAGE);
         HWND combo = CreateWindowExW(0, L"COMBOBOX", L"",
             WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-            104, 221, 160, 120, hwnd, (HMENU)(INT_PTR)ID_COMBO_LANG, nullptr, nullptr);
+            110, 179, 170, 22, hwnd, (HMENU)(INT_PTR)ID_COMBO_LANG, nullptr, nullptr);
         SendMessageW(combo, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
 
-        AddStatic(hwnd, ID_LABEL_GAME, L"", 24, 254, 76, 22, g_fontBody, SS_CENTERIMAGE);
+        AddStatic(hwnd, ID_LABEL_GAME, L"", 28, 202, 76, 20, g_fontBody, SS_CENTERIMAGE);
         HWND gcombo = CreateWindowExW(0, L"COMBOBOX", L"",
             WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-            104, 253, 240, 120, hwnd, (HMENU)(INT_PTR)ID_COMBO_GAME, nullptr, nullptr);
+            110, 201, 250, 22, hwnd, (HMENU)(INT_PTR)ID_COMBO_GAME, nullptr, nullptr);
         SendMessageW(gcombo, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
 
-        AddStatic(hwnd, ID_LABEL_FONT, L"", 24, 284, 76, 22, g_fontBody, SS_CENTERIMAGE);
+        // 字库
+        AddGroupBox(hwnd, ID_GROUP_FONT, L"", 16, 234, 500, 80, g_fontBody);
+        AddStatic(hwnd, ID_LABEL_FONT, L"", 28, 252, 76, 20, g_fontBody, SS_CENTERIMAGE);
         HWND fcombo = CreateWindowExW(0, L"COMBOBOX", L"",
             WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL,
-            104, 282, 284, 160, hwnd, (HMENU)(INT_PTR)ID_COMBO_FONT, nullptr, nullptr);
+            110, 251, 286, 22, hwnd, (HMENU)(INT_PTR)ID_COMBO_FONT, nullptr, nullptr);
         SendMessageW(fcombo, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
-        AddButton(hwnd, ID_GEN_FONT, L"", 396, 281, 120, 26, g_fontSmall);
-        AddStatic(hwnd, ID_FONT_HINT, L"", 104, 307, 412, 16, g_fontSmall);
+        AddButton(hwnd, ID_GEN_FONT, L"", 404, 250, 104, 24, g_fontSmall);
+        AddStatic(hwnd, ID_FONT_HINT, L"", 110, 274, 398, 16, g_fontSmall);
+        AddCheckbox(hwnd, ID_CHK_AUTOFONT, L"", 28, 294, 460, 18, g_fontBody);
 
-        AddButton(hwnd, ID_BIG, L"", 24, 328, WIN_W - 48, 54, g_fontBtn);
+        // 运行选项（ini 开关直接映射为复选框）
+        AddGroupBox(hwnd, ID_GROUP_OPT, L"", 16, 322, 500, 76, g_fontBody);
+        AddCheckbox(hwnd, ID_CHK_TRACE, L"", 28, 338, 460, 18, g_fontBody);
+        AddCheckbox(hwnd, ID_CHK_OUTLINE, L"", 28, 358, 460, 18, g_fontBody);
+        AddStatic(hwnd, ID_OPT_HINT, L"", 28, 380, 460, 14, g_fontSmall);
+
+        AddButton(hwnd, ID_BIG, L"", 24, 408, WIN_W - 48, 46, g_fontBtn);
         int third = (WIN_W - 48 - 16) / 3;
-        AddButton(hwnd, ID_EN,   L"", 24, 394, third, 40, g_fontBody);
-        AddButton(hwnd, ID_HELP, L"", 24 + third + 8, 394, third, 40, g_fontBody);
-        AddButton(hwnd, ID_OPEN, L"", 24 + third * 2 + 16, 394, third, 40, g_fontBody);
+        AddButton(hwnd, ID_EN,   L"", 24, 454, third, 34, g_fontBody);
+        AddButton(hwnd, ID_HELP, L"", 24 + third + 8, 454, third, 34, g_fontBody);
+        AddButton(hwnd, ID_OPEN, L"", 24 + third * 2 + 16, 454, third, 34, g_fontBody);
 
-        AddStatic(hwnd, ID_FOOT, L"", 0, 448, WIN_W - 16, 20, g_fontSmall, SS_CENTERIMAGE);
+        AddStatic(hwnd, ID_FOOT, L"", 0, 494, WIN_W - 16, 16, g_fontSmall, SS_CENTERIMAGE);
         ScanLangPacks();
         CheckReady();
         RefreshUI(hwnd);
@@ -873,19 +951,38 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int id = GetDlgCtrlID((HWND)lp);
         if (id == ID_TITLE || id == ID_SUB) {
             SetBkMode(hdc, OPAQUE);
-            SetBkColor(hdc, RGB(150, 28, 28));
-            SetTextColor(hdc, id == ID_TITLE ? RGB(255, 255, 255) : RGB(255, 224, 168));
-            return (LRESULT)g_redBrush;
+            SetBkColor(hdc, RGB(0, 200, 0));
+            // 亮绿底上用深色文字，标题更重、副标题稍浅
+            SetTextColor(hdc, id == ID_TITLE ? RGB(10, 34, 10) : RGB(18, 62, 18));
+            return (LRESULT)g_bannerBrush;
         }
         SetBkMode(hdc, TRANSPARENT);
         if (id == ID_STATUS) SetTextColor(hdc, g_ready ? RGB(30, 140, 60) : RGB(190, 40, 40));
-        else if (id == ID_FOOT || id == ID_FONT_HINT) SetTextColor(hdc, RGB(130, 130, 130));
+        else if (id == ID_FOOT || id == ID_FONT_HINT || id == ID_OPT_HINT) SetTextColor(hdc, RGB(130, 130, 130));
         else SetTextColor(hdc, RGB(70, 70, 70));
         return (LRESULT)GetStockObject(WHITE_BRUSH);
     }
     case WM_COMMAND: {
         int id = LOWORD(wp);
         int code = HIWORD(wp);
+        // 复选框：勾选状态直接写回 ini（FontGen 保留 force/auto 语义，界面只切 auto/off）
+        if (code == BN_CLICKED) {
+            switch (id) {
+            case ID_CHK_TRACE:
+                g_trace = Checked(hwnd, ID_CHK_TRACE);
+                SaveConfig();
+                return 0;
+            case ID_CHK_OUTLINE:
+                g_fmvOutline = Checked(hwnd, ID_CHK_OUTLINE) ? 1 : 0;
+                SaveConfig();
+                return 0;
+            case ID_CHK_AUTOFONT:
+                wcscpy_s(g_fontGenMode, 32,
+                         Checked(hwnd, ID_CHK_AUTOFONT) ? L"auto" : L"off");
+                SaveConfig();
+                return 0;
+            }
+        }
         if (id == ID_COMBO_LANG && code == CBN_SELCHANGE) {
             if (g_noLangEvent) return 0;
             int sel = (int)SendMessageW((HWND)lp, CB_GETCURSEL, 0, 0);
@@ -919,7 +1016,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_DESTROY:
         DeleteObject(g_fontTitle); DeleteObject(g_fontSub); DeleteObject(g_fontBody);
-        DeleteObject(g_fontBtn); DeleteObject(g_fontSmall); DeleteObject(g_redBrush);
+        DeleteObject(g_fontBtn); DeleteObject(g_fontSmall); DeleteObject(g_bannerBrush);
         PostQuitMessage(0);
         return 0;
     }
@@ -971,6 +1068,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
 
     int sx = (GetSystemMetrics(SM_CXSCREEN) - WIN_W) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - WIN_H) / 2;
+    if (sx < 0) sx = 0;
+    if (sy < 0) sy = 0;
     HWND hwnd = CreateWindowExW(0, cls, T().winTitle,
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         sx, sy, WIN_W, WIN_H, nullptr, nullptr, hInst, nullptr);

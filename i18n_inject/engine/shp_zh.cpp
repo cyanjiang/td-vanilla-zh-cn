@@ -73,21 +73,6 @@ bool LcwDecompress(const uint8_t* src, size_t srcLen, uint8_t* dst, size_t lengt
     return di == length;
 }
 
-// Encode with literal-only op codes (0x80|count, 1..63 bytes, then 0x80 end).
-// Always valid LCW, slightly larger than optimal, but the frame buffer is
-// heap-allocated to fit so that is fine.
-size_t LcwEncodeLiteral(const uint8_t* src, size_t length, uint8_t* dst)
-{
-    size_t d = 0, i = 0;
-    while (i < length) {
-        size_t n = length - i; if (n > 63) n = 63;
-        dst[d++] = (uint8_t)(0x80 | n);
-        memcpy(dst + d, src + i, n); d += n; i += n;
-    }
-    dst[d++] = 0x80;
-    return d;
-}
-
 // Compact but complete LCW encoder. Uses short copy-back (2 bytes / up to 10
 // bytes) and 0xFE long runs so a 49x16 Chinese button fits inside the ORIGINAL
 // compressed frame size.
@@ -187,113 +172,6 @@ bool ReadHeader(const uint8_t* b, KeyFrameHeader& h)
 
 } // namespace
 
-void* RebakeButton(const void* orig, const char* utf8_text, int max_glyph_px)
-{
-    if (!orig || !utf8_text || !*utf8_text) return nullptr;
-    const uint8_t* b = (const uint8_t*)orig;
-    KeyFrameHeader h;
-    if (!ReadHeader(b, h)) return nullptr;
-
-    const size_t W = h.width, H = h.height;
-
-    // Frame 0 offset: stored as 4 bytes at (14 + 0*8); low 24 bits is the
-    // absolute offset from the shape block start, high byte is flags.
-    const uint32_t f0 = RD32(b + 14);
-    const uint32_t dataOff = f0 & 0x00ffffff;
-    const uint8_t frameFlags = (uint8_t)(f0 >> 24);
-    if (!(frameFlags & 0x80)) return nullptr;   // expect a keyframe at frame 0
-    if (dataOff == 0 || dataOff > 1 << 20) return nullptr;
-
-    // keyfr.flags & 1 means a 768-byte palette precedes the compressed pixels.
-    const uint8_t* compressed = b + dataOff + ((h.flags & 1) ? 768 : 0);
-
-    std::vector<uint8_t> pixels((size_t)W * H, 0);
-    if (!LcwDecompress(compressed, 1 << 16, pixels.data(), pixels.size())) {
-        return nullptr;
-    }
-
-    // Background is the dominant palette index in the interior (the button
-    // plate); English ink used two bright ramp entries. Detect the plate as
-    // the most frequent index, then clear every non-border interior pixel to
-    // it so no English ink survives.
-    const uint8_t bg = 12; // TD button plate / BLACK slot, verified from dump
-    for (size_t y = 1; y + 1 < H; ++y) {
-        for (size_t x = 1; x + 1 < W; ++x) {
-            pixels[y * W + x] = bg;
-        }
-    }
-
-    // Rasterise the Chinese caption from the CKF font, glyph by glyph.
-    struct G { std::vector<uint8_t> mask; int w, h2, adv; };
-    std::vector<G> glyphs;
-    const char* p = utf8_text;
-    while (*p) {
-        uint32_t cp = vc_i18n::NextCodepoint(p);
-        G g;
-        if (!vc_i18n::RasterizeGlyph(cp, max_glyph_px, g.mask, g.w, g.h2, g.adv)) {
-            return nullptr;
-        }
-        glyphs.push_back(g);
-    }
-    if (glyphs.empty()) return nullptr;
-
-    int gap = 1;
-    int totalW = 0;
-    for (size_t i = 0; i < glyphs.size(); ++i) totalW += glyphs[i].w + (i ? gap : 0);
-    int maxH = 0;
-    for (size_t i = 0; i < glyphs.size(); ++i) if (glyphs[i].h2 > maxH) maxH = glyphs[i].h2;
-
-    // Centre the caption inside the button face (leave the e/# border alone).
-    int startX = ((int)W - totalW) / 2;
-    if (startX < 1) startX = 1;
-    int startY = ((int)H - maxH) / 2;
-    if (startY < 1) startY = 1;
-    // White-ish halo row + body row: use the two ramp entries the original
-    // English caption used (4 and 3), matching the green sidebar buttons.
-    const uint8_t inkTop = 4, inkBody = 3;
-    int penX = startX;
-    for (size_t i = 0; i < glyphs.size(); ++i) {
-        const G& g = glyphs[i];
-        for (int y = 0; y < g.h2; ++y) {
-            for (int x = 0; x < g.w; ++x) {
-                if (!g.mask[(size_t)y * g.w + x]) continue;
-                int X = penX + x, Y = startY + y;
-                if (X < 1 || X >= (int)W - 1 || Y < 1 || Y >= (int)H - 1) continue;
-                uint8_t ink = (y < g.h2 / 2) ? inkTop : inkBody;
-                pixels[(size_t)Y * W + X] = ink;
-            }
-        }
-        penX += g.w + gap;
-    }
-
-    // Build the new shape block: header + per-frame offset slots (8 bytes
-    // each) + literal-LCW payload for frame 0. Keep the original frame count;
-    // later frames are zeroed, so disabled/pressed states still draw as the
-    // same Chinese plate rather than stale English.
-    const size_t hdrBytes = 14;
-    const size_t offBytes = (size_t)h.frames * 8;
-    const size_t payloadCap = pixels.size() * 2 + 256;
-    const size_t totalBytes = hdrBytes + offBytes + payloadCap;
-    uint8_t* out = (uint8_t*)calloc(totalBytes, 1);
-    if (!out) return nullptr;
-
-    memcpy(out, b, hdrBytes);
-    WR16(out + 10, (uint16_t)payloadCap);  // largest_frame_size
-
-    uint8_t* payload = out + hdrBytes + offBytes;
-    size_t payloadLen = LcwEncodeLiteral(pixels.data(), pixels.size(), payload);
-
-    const uint32_t f0new = (uint32_t)(hdrBytes + offBytes) | (uint32_t)0x80000000u;
-    WR32(out + hdrBytes, f0new);
-    // Remaining frame slots: point them at the same rebuilt payload so any
-    // state the button requests shows the Chinese plate.
-    for (int i = 1; i < h.frames; ++i) {
-        WR32(out + hdrBytes + (size_t)i * 8, f0new);
-    }
-
-    return out;
-}
-
 static void FillDump(const std::vector<uint8_t>& pixels, size_t cols, size_t rows);
 
 bool RewriteButtonInPlace(const void* shape, const char* utf8_text, int max_glyph_px)
@@ -358,17 +236,22 @@ bool RewriteButtonInPlace(const void* shape, const char* utf8_text, int max_glyp
     if (penX < textX0) penX = textX0;
     const int startY = textY0 + (textY1 - textY0 - maxH) / 2;
 
-    // Five-tone vertical ramp, matching the original English lettering so the
-    // Chinese text has the same embossed look (bright top, dark bottom).
-    static const unsigned char kRamp[10] = { 4, 4, 166, 166, 41, 41, 29, 29, 3, 3 };
+    // ShapeButton palette maps index 41 -> bright green (84,252,84), index 4
+    // -> deep green (0,168,0), but indices 166/29 -> yellow/orange. The old
+    // five-tone ramp {4,4,166,166,41,41,29,29,3,3} therefore produced a
+    // yellow/orange gradient that does NOT match the original English caption,
+    // which is a SOLID colour in every button state. The MSVC BuildFrame path
+    // (PaintButtonPixels) was already fixed to a single flat ink; keep GCC in
+    // sync. RewriteButtonInPlace rewrites one shared payload for all frames,
+    // so use the raised-state colour 41 to match MSVC's normal button exactly.
+    const unsigned char solidInk = 41;
     for (const G& g : glyphs) {
         for (int y = 0; y < g.h2; ++y) {
-            const unsigned char ink = kRamp[y * 10 / (g.h2 > 0 ? g.h2 : 1)];
             for (int x = 0; x < g.w; ++x) {
                 if (!g.mask[(size_t)y * g.w + x]) continue;
                 const int X = penX + x, Y = startY + y;
                 if (X < textX0 || X >= textX1 || Y < textY0 || Y >= textY1) continue;
-                pixels[(size_t)Y * W + X] = ink;
+                pixels[(size_t)Y * W + X] = solidInk;
             }
         }
         penX += g.adv;

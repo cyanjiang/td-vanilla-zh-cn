@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "ROOT=%~dp0"
-set "MSVC=D:\Tools\System\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+set "MSVC=D:\Tools\System\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 set "SDK=C:\Program Files (x86)\Windows Kits\10"
 set "SDKV=10.0.26100.0"
 set "INCLUDE=%MSVC%\include;%SDK%\Include\%SDKV%\ucrt;%SDK%\Include\%SDKV%\um;%SDK%\Include\%SDKV%\shared;%SDK%\Include\%SDKV%\winrt;%SDK%\Include\%SDKV%\cppwinrt"
