@@ -7,7 +7,7 @@
 
 汉化对象是开源项目 [Vanilla-Conquer](https://github.com/TheAssemblyArmada/Vanilla-Conquer) 构建的 `vanillatd.exe`（上游基准 commit `9103a8e5`，vanilla 分支）。启动器在**不改盘上任何游戏文件**的前提下，把整个游戏界面变成中文：主菜单、任务列表、简报、选项、按钮、侧边栏、任务选择地图的简介，以及战役结算的统计面板。
 
-> 本项目不含任何游戏数据。你需要自己在 Steam 上安装《Command & Conquer》。
+> 本项目不含任何游戏数据。你需要自行准备《命令与征服》的游戏数据，推荐 EA 官方免费放出的 **Gold CD 版**（GDI / NOD ISO），具体见上游 Vanilla-Conquer 的说明。
 
 ---
 
@@ -50,7 +50,7 @@
 - DLL 挂钩文本提取、字体绘制、按钮绘制、字幕打字机、统计面板等 18 个关键函数；
 - 当游戏请求一段英文时，DLL 换成中文；当游戏要画字符时，DLL 用它自己的 CKF 点阵字库按 Unicode 码点取字模。
 
-结果就是中文直接长在游戏原本的按钮、菜单和字幕位置上：按钮还是那个按钮，按下效果和原版一模一样；字幕还是一个字一个字打出来；结算面板的对齐和配色也跟着中文宽度重新排过。**没有任何覆盖层，没有改写一个字节的游戏文件，关闭启动器就是原版英文游戏，Steam 文件校验不会失败。**
+结果就是中文直接长在游戏原本的按钮、菜单和字幕位置上：按钮还是那个按钮，按下效果和原版一模一样；字幕还是一个字一个字打出来；结算面板的对齐和配色也跟着中文宽度重新排过。**没有任何覆盖层，没有改写一个字节的游戏文件，关闭启动器就是原版英文游戏。**
 
 ### 贯穿项目的四条硬性约束
 
@@ -75,9 +75,10 @@
 | 过场动画字幕 | 在 VQA 320×200 帧缓冲内、缩放之前绘制，随帧号同步；译文持续补全中 |
 | 游戏中单位 / 建筑名称 | 依赖游戏原有文本路径，随界面一并汉化 |
 | 多人游戏 | 未专门测试；汉化层对联网流程不敏感，但不在承诺范围内 |
-| RA / TS 内容 | 已彻底清除，本项目只针对 TD |
 
-已验证环境：Vanilla-Conquer 的 `vanillatd.exe` 搭配 Steam 版《命令与征服》游戏数据（profile ts=`0x6afd74be`、img=`0x19a000`），Windows 11；MSVC 与 GCC 两种构建均已手工实测。
+已验证环境：Vanilla-Conquer 的 `vanillatd.exe`，游戏数据 profile ts=`0x6afd74be`、img=`0x19a000`，Windows 11；MSVC 与 GCC 两种构建均已手工实测。
+
+> 上游 Vanilla-Conquer 明确说明：Tiberian Dawn 用最终免费 Gold CD 版即可；Remastered Collection、The Ultimate Collection、The First Decade 的游戏数据**不受支持**，非官方再打包版本同样不受支持。遇到数据相关的异常（贴图消失、特定单位崩溃），请先换用 Gold CD 数据复测。
 
 ---
 
@@ -85,13 +86,13 @@
 
 你需要：
 
-- Steam 上安装的《Command & Conquer》游戏数据；
+- 《命令与征服》游戏数据，推荐最终免费 **Gold CD 版**（见上游 Vanilla-Conquer 说明；Remastered / Ultimate / First Decade 等版本不受上游支持）；
 - Vanilla-Conquer 的 `vanillatd.exe`，以及 Windows 下配套的 `SDL2.dll`、`OpenAL32.dll`，放进游戏目录；
 - 本项目的汉化文件。从 [Releases](https://github.com/cyanjiang/td-vanilla-zh-cn/releases) 下载 `td-vanilla-zh-cn-v0.2.0-bin.zip`；若从源码构建，则使用 `launcher/td_launcher.exe` 与 `assets/zh-cn/`。
 
 然后：
 
-1. 把 `td_launcher.exe` 放到 `vanillatd.exe` 所在目录（Steam 上通常是 `...\Command & Conquer\`）。
+1. 把 `td_launcher.exe` 放到 `vanillatd.exe` 所在目录。
 2. 放好语言包：
    - **二进制包**：把包内 `i18n` 目录整个复制到游戏目录，得到 `<游戏目录>\i18n\zh-cn\`；
    - **源码构建**：把 `assets/zh-cn/` 复制到 `<游戏目录>\i18n\zh-cn\`。
@@ -220,7 +221,7 @@ launcher\build_launcher.bat  :: 把 DLL 嵌入资源，生成 launcher\td_launch
 
 改过 DLL 源码后两个脚本都要跑——启动器内嵌的是**构建时**的 DLL 字节，只重编 DLL 不会更新启动器。
 
-`tools/verify_deploy.py` 用来校验部署结果：检查各文件 SHA-256、启动器内嵌 DLL 是否与当前 DLL 一致、译文表关键条目、旧表与 TS 字幕是否清理干净。全部通过时输出 `VERIFY_OK`。脚本顶部的 `GAME` 常量写死了本机 Steam 路径，换机器也要改。
+`tools/verify_deploy.py` 用来校验部署结果：检查各文件 SHA-256、启动器内嵌 DLL 是否与当前 DLL 一致、译文表关键条目。全部通过时输出 `VERIFY_OK`。脚本顶部的 `GAME` 常量写死了本机游戏路径，换机器也要改。
 
 > 测试纪律：需要测试时先通知，由人手工进行；不要用脚本自动启动游戏、模拟按键点击、自动导航菜单或自动截图判断结果。
 
@@ -274,7 +275,7 @@ cnc95-i18n/
 
 ### v0.1.0
 
-首个公开版本：打通 FMV 字幕、字库 / GUI、简报排版；修复 NOD2 挂起、MSVC / GCC 崩溃；清除 RA / TS 残留文本；发布二进制包与源码包。
+首个公开版本：打通 FMV 字幕、字库 / GUI、简报排版；修复 NOD2 挂起、MSVC / GCC 崩溃；发布二进制包与源码包。
 
 ---
 
@@ -300,6 +301,6 @@ cnc95-i18n/
 
 ## 法律声明
 
-本项目为**非官方社区作品**，与 Electronic Arts、Westwood Studios 无隶属或背书关系。《命令与征服》及其内容归权利人所有；本项目不包含任何游戏原始 exe 或资源文件，只支持用户自行提供的 Steam 正版数据。
+本项目为**非官方社区作品**，与 Electronic Arts、Westwood Studios 无隶属或背书关系。《命令与征服》及其内容归权利人所有；本项目不包含任何游戏原始 exe 或资源文件，只支持用户自行提供的游戏数据。
 
 上游 Vanilla-Conquer 采用 GNU GPL v3 与 Electronic Arts 依据 GPL 第 7 条增加的附加条款，见 `GPLv3_EA_ADDITIONAL_TERMS.txt`；其中明确不授予 EA 商标权、修改版须标明非官方来源。完整许可说明见 `LICENSES.txt`。简体中文译文为本项目原创。
