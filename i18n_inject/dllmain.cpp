@@ -28,10 +28,17 @@
 #include <vector>
 
 static void Log(const char* fmt, ...);
+static int  DrawCjkString(void* thisptr, const char* text, int x, int y, int fg, int bg);
 
 typedef int  (*BufferPrintFn)(void* thisptr, const char* str, int x, int y, int fg, int bg);
 typedef unsigned (*StringPixelWidthFn)(const char* str);
 typedef int  (*CharPixelWidthFn)(char ch);
+// tiberiandawn/dialog.cpp::Format_Window_String(char* string, int maxlinelen,
+// int& width, int& height) -> int lines. Rewrites `string` in place with '\r'
+// and computes the message-box width/height. The byte-wise width accumulation
+// and unbounded backtrack are the root cause of the broken Chinese briefing
+// window; we hook the entry and do codepoint-based wrapping ourselves.
+typedef int  (*FormatWindowStringFn)(char* string, int maxlinelen, int& width, int& height);
 typedef int  (*BGMessageBoxFn)(const char* msg, int btn1, int btn2);
 // INIClass::Get_TextBlock(const char* section, char* buffer, int buffer_size),
 // __fastcall so rcx=this, rdx=section, r8=buffer, r9d=size. The return value is
@@ -41,21 +48,9 @@ typedef char* (*IniTextBlockFn)(void* thisptr, const char* section, char* buffer
 typedef void (*ProgEndFn)(const char* why, bool fatal);
 typedef bool (*ForceCDFn)(int cd);
 typedef const char* (*ExtractStringFn)(const void* data, int id);
-// Forward the 8 ABI slots verbatim. The stack arguments of this overload are
-// not all 32-bit integers in the shipping build, so typed ints were changing
-// the values seen by the original function. Only a1..a4 are interpreted here.
-typedef void (*CcDrawShapeFn)(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4,
-                              uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8);
 typedef const void* (*MixRetrieveFn)(const char* name);
 typedef const void* (*HiresRetrieveFn)(const char* name);
 typedef uint64_t (*BuildFrameFn)(const void* dataptr, unsigned short framenumber, void* buffptr);
-// TextButtonClass: WWMessageBox builds three of these for the Chinese
-// "abort/restart/cancel" confirmation. The vanilla layout uses the English
-// string widths and lets the three buttons overlap after translation.
-typedef void (*TextButtonCtorFn)(void* self, int id, const char* text, uint64_t style,
-                                 int x, int y, int w, int h, int flags);
-typedef void (*TextButtonDrawFn)(void* self, bool forced);
-typedef unsigned short (*FrameHeightFn)(const void* shapefile);
 // FMV subtitles. Play_Movie(name, theme, clrscrn) receives the bare VQA name;
 // VQ_Call_Back(framebuffer, frame) is called once per decoded frame BEFORE the
 // game scales SysMemPage to the display surface, so drawing here survives the
@@ -78,19 +73,17 @@ static uint64_t    g_moduleBase = 0;
 static hook::Hook  g_hookBufferPrint;
 static hook::Hook  g_hookStringWidth;
 static hook::Hook  g_hookCharWidth;
+static hook::Hook  g_hookFormatWindow;
 static hook::Hook  g_hookBGMessageBox;
 static hook::Hook  g_hookIniBrief;
 static hook::Hook  g_hookProgEnd;
 static hook::Hook  g_hookForceCD;
 static hook::Hook  g_hookExtractString;
-static hook::Hook  g_hookCcDrawShape;
 static hook::Hook  g_hookScorePrintCtor;
 static hook::Hook  g_hookScoreUpdate;
 static hook::Hook  g_hookHiresRetrieve;
 static hook::Hook  g_hookMixRetrieve;
 static hook::Hook  g_hookBuildFrame;
-static hook::Hook  g_hookTextButtonCtor;
-static hook::Hook  g_hookTextButtonDraw;
 static hook::Hook  g_hookPlayMovie;
 static hook::Hook  g_hookVQCallBack;
 static hook::Hook  g_hookVQAOpen;
@@ -98,18 +91,15 @@ static hook::Hook  g_hookVQAPlay;
 static BufferPrintFn g_origBufferPrint = nullptr;
 static StringPixelWidthFn g_origStringWidth = nullptr;
 static CharPixelWidthFn g_origCharWidth = nullptr;
+static FormatWindowStringFn g_origFormatWindow = nullptr;
 static BGMessageBoxFn g_origBGMessageBox = nullptr;
 static IniTextBlockFn g_origIniBrief = nullptr;
 static ProgEndFn g_origProgEnd = nullptr;
 static ForceCDFn g_origForceCD = nullptr;
 static ExtractStringFn g_origExtractString = nullptr;
-static CcDrawShapeFn g_origCcDrawShape = nullptr;
 static MixRetrieveFn g_origMixRetrieve = nullptr;
 static HiresRetrieveFn g_origHiresRetrieve = nullptr;
 static BuildFrameFn g_origBuildFrame = nullptr;
-static TextButtonCtorFn g_origTextButtonCtor = nullptr;
-static TextButtonDrawFn g_origTextButtonDraw = nullptr;
-static FrameHeightFn g_origFrameHeight = nullptr;
 static PlayMovieFn   g_origPlayMovie = nullptr;
 static VQCallBackFn  g_origVQCallBack = nullptr;
 static VQAOpenFn     g_origVQAOpen = nullptr;
@@ -172,10 +162,50 @@ struct TyperStream {
     // Region-intro stat panel: true for a value column stream, false for a
     // label column stream. Keeps the two from merging into one byte stream.
     bool           valueSide = false;
+    // Choose_Side types the GDI name, NOD name and the hint with THREE
+    // different ColorXlat ramps, interleaved byte by byte. A deferred glyph
+    // can be flushed by the global fallback while ANOTHER line's ramp is
+    // installed, which repaints it in the wrong colour. Snapshot the ramp
+    // when the stream is created and restore it just for that glyph.
+    unsigned char  xlat[16] = {};
+    bool           xlatValid = false;
 };
 static std::vector<TyperStream> g_typerStreams;
 static unsigned long long       g_typerTick = 0;
 static int                      g_typerGlyphs = 0;
+
+// Copy the 16 ColorXlat entries that decide which palette INDEX a CJK stroke
+// uses. A stream's first byte is printed while that line's ramp is installed,
+// so the snapshot is the line's own colour even when the game interleaves
+// three typewriters and later flushes a glyph under a different ramp.
+static void SnapshotStreamXlat(unsigned char out[16], bool& valid)
+{
+    valid = false;
+    if (!g_sym.ColorXlat) return;
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(g_sym.ColorXlat);
+    for (int i = 0; i < 16; ++i) out[i] = p[i];
+    // A halo/clear pass installs a uniform ramp (all 15 / all 0). That is not
+    // the line's colour; only a gradient ramp is a usable snapshot.
+    for (int i = 1; i < 16; ++i) {
+        if (out[i] != out[0]) { valid = true; break; }
+    }
+}
+
+// Draw one deferred glyph with its own line's ColorXlat, then restore the
+// live table. The game is single-threaded here, and the swap is only around
+// the synchronous DrawCjkString call.
+static void DrawDeferredGlyph(void* thisptr, const TyperStream& s, int fg, int bg)
+{
+    unsigned char* live = reinterpret_cast<unsigned char*>(g_sym.ColorXlat);
+    unsigned char saved[16] = {};
+    const bool swap = s.xlatValid && live;
+    if (swap) {
+        memcpy(saved, live, 16);
+        memcpy(live, s.xlat, 16);
+    }
+    DrawCjkString(thisptr, s.pendingGlyph.c_str(), s.pendingX, s.pendingY, fg, bg);
+    if (swap) memcpy(live, saved, 16);
+}
 // Set of UTF-8 strings that came out of Extract_String as CJK translations.
 // Only bytes that can belong to one of these are reassembled, so ordinary
 // ASCII / English blits are never touched.
@@ -208,7 +238,6 @@ static const MapCaption kMapCaptions[] = {
 static const char* g_mapCaptionText = nullptr;
 static bool        g_mapCaptionDrawn = false;
 static int         g_mapCaptionId = -1;
-static uint64_t    g_mapCaptionSerial = 0;
 // Stable per-caption storage: TranslateNs() returns pointers into its own
 // tables, but those tables can rehash. Copy once when a caption is armed.
 static std::string g_mapCaptionTextStore[7];
@@ -363,7 +392,6 @@ static void ArmMapCaption(int idx, const char* source)
         g_mapCaptionText = g_mapCaptionTextStore[idx].c_str();
         g_mapCaptionDrawn = false;
         g_mapCaptionId = capId;
-        ++g_mapCaptionSerial;
         g_cjkStrings.insert(g_mapCaptionTextStore[idx]);
         Log("MAPARM %s id=%d text=[%s]", source, capId, g_mapCaptionText);
     }
@@ -1153,57 +1181,6 @@ static int DrawCjkString(void* thisptr, const char* text, int x, int y, int fg, 
     return 0;
 }
 
-// ---- SHP caption overlays ------------------------------------------------
-// At 640x400 the sidebar's Repair/Sell/Map buttons are ShapeButtonClass
-// frames, and building cameos embed their names in the SHP itself. Neither
-// path ever calls Buffer_Print, so the only reliable runtime fix is to paint
-// a Chinese caption over the baked English band after CC_Draw_Shape returns.
-// Shape pointers are resolved lazily: the MIX cache is populated after the
-// DLL has been injected, not at DllMain time.
-// One row per baked-English SHP. `id >= 0` uses the TD string-table id;
-// `id < 0` uses the English literal table (ui.tsv). Geometry is expressed in
-// the coordinate space OverlayShapeLabel expects (640x400 sidebar).
-struct ShapeLabel {
-    const char* file1;
-    const char* file2;      // optional H-prefixed MIX name
-    const void* ptr;        // captured from the game's own Retrieve call
-    const char* english;
-    int         id;
-    int         ink;
-    int         yOffset;
-    int         band;
-    int         width;
-};
-static ShapeLabel g_shapeLabels[] = {
-    // 640x400 sidebar command buttons (ShapeButtonClass).
-    {"REPAIR.SHP",   "HREPAIR.SHP",   nullptr, "Repair", -1, 159,  8, 12, 53},
-    {"SELL.SHP",     "HSELL.SHP",     nullptr, "Sell",   -1, 159,  8, 12, 53},
-    {"MAP.SHP",      "HMAP.SHP",      nullptr, "Map",    -1, 159,  8, 12, 53},
-    // Building cameos: name is baked into the bottom band of *ICNH.SHP.
-    {"TMPLICNH.SHP", nullptr, nullptr, "Temple of NOD",           176, 15, -13, 12, 60},
-    {"EYEICNH.SHP",  nullptr, nullptr, "Advanced Com. Center",     91, 15, -13, 12, 60},
-    {"WEAPICNH.SHP", nullptr, nullptr, "Weapons Factory",         171, 15, -13, 12, 60},
-    {"GTWRICNH.SHP", nullptr, nullptr, "Guard Tower",             111, 15, -13, 12, 60},
-    {"ATWRICNH.SHP", nullptr, nullptr, "Advanced Guard Tower",    172, 15, -13, 12, 60},
-    {"OBLIICNH.SHP", nullptr, nullptr, "Obelisk Guard Tower",     173, 15, -13, 12, 60},
-    {"GUNICNH.SHP",  nullptr, nullptr, "Gun Turret",              155, 15, -13, 12, 60},
-    {"FACTICNH.SHP", nullptr, nullptr, "Construction Yard",       116, 15, -13, 12, 60},
-    {"PROCICNH.SHP", nullptr, nullptr, "Tiberium Refinery",       117, 15, -13, 12, 60},
-    {"SILOICNH.SHP", nullptr, nullptr, "Tiberium Silo",           115, 15, -13, 12, 60},
-    {"HPADICNH.SHP", nullptr, nullptr, "Helicopter Pad",          113, 15, -13, 12, 60},
-    {"HQICNH.SHP",   nullptr, nullptr, "Communications Center",   112, 15, -13, 12, 60},
-    {"SAMICNH.SHP",  nullptr, nullptr, "SAM Site",                 90, 15, -13, 12, 60},
-    {"AFLDICNH.SHP", nullptr, nullptr, "Airstrip",                114, 15, -13, 12, 60},
-    {"NUKEICNH.SHP", nullptr, nullptr, "Power Plant",             159, 15, -13, 12, 60},
-    {"NUK2ICNH.SHP", nullptr, nullptr, "Advanced Power Plant",    160, 15, -13, 12, 60},
-    {"HOSPICNH.SHP", nullptr, nullptr, "Hospital",                161, 15, -13, 12, 60},
-    {"BIOICNH.SHP",  nullptr, nullptr, "Bio-Research Laboratory", 174, 15, -13, 12, 60},
-    {"PYLEICNH.SHP", nullptr, nullptr, "Barracks",                162, 15, -13, 12, 60},
-    {"HANDICNH.SHP", nullptr, nullptr, "Hand of NOD",             175, 15, -13, 12, 60},
-    {"ARCOICNH.SHP", nullptr, nullptr, "Oil Tanker",              165, 15, -13, 12, 60},
-    {"FIXICNH.SHP",  nullptr, nullptr, "Repair Bay",              177, 15, -13, 12, 60},
-    {"MISSICNH.SHP", nullptr, nullptr, "Technology Center",       154, 15, -13, 12, 60},
-};
 
 // ASCII-only, locale-independent comparison; MIX names are 8.3-style ASCII.
 static bool SameShapeName(const char* a, const char* b)
@@ -1219,65 +1196,6 @@ static bool SameShapeName(const char* a, const char* b)
     return *a == 0 && *b == 0;
 }
 
-// Called from the Hires_Retrieve / MixFileClass::Retrieve hooks with the
-// pointer the GAME itself received. Directly calling those functions from the
-// injected DLL produced nullptr (the MIX cache is bound to the game's own
-// call context), so capture-on-return is the only reliable route.
-static void NoteShape(const char* name, const void* ptr)
-{
-    if (!name) return;
-    if (!ptr) {
-        if (strstr(name, "ICNH")) {
-            static int nulls = 0;
-            if (nulls++ < 20)
-                Log("SHAPENULL name=[%s]", name);
-        }
-        return;
-    }
-    for (ShapeLabel& label : g_shapeLabels) {
-        if (label.ptr) continue;
-        if (!SameShapeName(name, label.file1) &&
-            !SameShapeName(name, label.file2))
-            continue;
-        label.ptr = ptr;
-        Log("SHAPECAP name=[%s] english=[%s] ptr=%p",
-            name, label.english, ptr);
-        // DIAG: write the complete raw shape block the game loaded to a file,
-        // so the exact KeyFrame/RLE layout can be reversed offline.
-        {
-            // KeyFrameHeaderType.largest_frame_size @ +10 gives a good upper
-            // bound; the whole block is header(14) + frames*8 + payload.
-            const unsigned char* b = reinterpret_cast<const unsigned char*>(ptr);
-            unsigned short frames = (unsigned short)b[0] | ((unsigned short)b[1] << 8);
-            unsigned short largest = (unsigned short)b[10] | ((unsigned short)b[11] << 8);
-            int total = 14 + (int)frames * 8 + (int)largest * (int)frames + 64;
-            if (total < 64) total = 64;
-            if (total > 1 << 20) total = 1 << 20;
-            char tmp[MAX_PATH]; char fpath[MAX_PATH];
-            TempPath("x", tmp, sizeof(tmp));
-            char* slash = strrchr(tmp, '\\'); if (slash) *(slash + 1) = 0;
-            char base[64];
-            const char* dot = strrchr(name, '.');
-            size_t blen = dot ? (size_t)(dot - name) : strlen(name);
-            if (blen > 40) blen = 40;
-            memcpy(base, name, blen); base[blen] = 0;
-            _snprintf_s(fpath, sizeof(fpath), _TRUNCATE, "%sshpdump_%s.bin", tmp, base);
-            FILE* f = fopen(fpath, "wb");
-            if (f) {
-                fwrite(b, 1, (size_t)total, f);
-                fclose(f);
-                Log("SHPDUMP name=[%s] file=%s frames=%u largest=%u total=%d",
-                    name, fpath, frames, largest, total);
-            }
-        }
-        return;
-    }
-    if (strstr(name, "ICNH")) {
-        static int missed = 0;
-        if (missed++ < 40)
-            Log("SHAPEMISS name=[%s] ptr=%p", name, ptr);
-    }
-}
 
 // The caller often passes a stack scratch buffer built by sprintf("%sICNH").
 // Copy it BEFORE calling the original: that buffer can be reused by the time
@@ -1305,41 +1223,11 @@ static const char* ButtonCaption(const char* name)
 // generic ShapeLabel slots are filled by whichever Retrieve hook fires first
 // (usually MixFileClass::Retrieve), but ShapeButtonClass stores the pointer
 // returned by Hires_Retrieve -- those are two different allocations.
-struct ButtonShape { const void* ptr; const char* name; const char* caption; };
+struct ButtonShape { const void* ptr; const char* caption; };
 static ButtonShape g_hrButtons[3];
 static int g_hrButtonCount = 0;
 
-struct RebakedShape { const void* orig; void* zh; const char* caption; };
-static RebakedShape g_rebaked[8];
-static int g_rebakedCount = 0;
 
-static const void* RebakedFor(const void* orig, const char* name, const char* caption)
-{
-    for (int i = 0; i < g_rebakedCount; ++i)
-        if (g_rebaked[i].orig == orig) return g_rebaked[i].zh;
-    if (g_rebakedCount >= (int)(sizeof(g_rebaked) / sizeof(g_rebaked[0]))) return orig;
-
-    void* zh = shp_zh::RebakeButton(orig, caption, 10);
-    Log("SHPREBAKE name=[%s] text=[%s] orig=%p -> %p", name, caption, orig, zh);
-    // DIAG: dump the rebaked shape so its pixels can be verified offline.
-    if (zh && zh != orig) {
-        char fp[MAX_PATH], tmp[MAX_PATH];
-        TempPath("x", tmp, sizeof(tmp));
-        char* slash = strrchr(tmp, '\\'); if (slash) *(slash + 1) = 0;
-        const char* dot = strrchr(name, '.');
-        size_t blen = dot ? (size_t)(dot - name) : strlen(name);
-        char base[64]; if (blen > 40) blen = 40;
-        memcpy(base, name, blen); base[blen] = 0;
-        _snprintf_s(fp, sizeof(fp), _TRUNCATE, "%srebaked_%s.bin", tmp, base);
-        FILE* f = fopen(fp, "wb");
-        if (f) { fwrite(zh, 1, 4096, f); fclose(f); Log("SHPREBAKE_DUMP name=[%s] file=%s", name, fp); }
-    }
-    g_rebaked[g_rebakedCount].orig = orig;
-    g_rebaked[g_rebakedCount].zh = zh ? zh : (void*)orig;
-    g_rebaked[g_rebakedCount].caption = caption;
-    ++g_rebakedCount;
-    return g_rebaked[g_rebakedCount - 1].zh;
-}
 
 static const void* Hooked_HiresRetrieve(const char* name)
 {
@@ -1348,7 +1236,6 @@ static const void* Hooked_HiresRetrieve(const char* name)
     if (!g_origHiresRetrieve) return nullptr;
     const void* ptr = hook::CallOriginal(g_hookHiresRetrieve,
                                          g_origHiresRetrieve, name);
-    NoteShape(saved, ptr);
     // True fix: rewrite the compressed pixels INSIDE the shape block the game
     // just loaded. Return the original pointer unchanged: the game caches and
     // draws this exact block through its own CC_Draw_Shape/Build_Frame path,
@@ -1389,7 +1276,6 @@ static const void* Hooked_HiresRetrieve(const char* name)
                 if (g_hrButtons[i].ptr == ptr) { done = true; break; }
             if (!done && g_hrButtonCount < 3) {
                 g_hrButtons[g_hrButtonCount].ptr = ptr;
-                g_hrButtons[g_hrButtonCount].name = cap;
                 g_hrButtons[g_hrButtonCount].caption = cap;
                 ++g_hrButtonCount;
                 Log("SHPTRACK name=[%s] text=[%s] ptr=%p", saved, cap, ptr);
@@ -1409,7 +1295,6 @@ static const void* Hooked_MixRetrieve(const char* name)
     if (!g_origMixRetrieve) return nullptr;
     const void* ptr = hook::CallOriginal(g_hookMixRetrieve,
                                          g_origMixRetrieve, name);
-    NoteShape(saved, ptr);
     return ptr;
 }
 
@@ -1583,147 +1468,6 @@ static uint64_t Hooked_BuildFrame(const void* dataptr, unsigned short frameno, v
     return ret;
 }
 
-// ---------------------------------------------------------------------------
-// WWMessageBox three-button layout fix.
-//
-// The Steam vanillatd.exe sizes all three buttons from the widest caption and
-// then places them with left/right/centre rules. English captions are long
-// enough that this looks fine; after Extract_String returns short Chinese
-// captions the three rectangles collide. This is a REAL layout fix: we change
-// the GadgetClass X fields of the three live button objects before Draw_All,
-// never paint text over the old buttons.
-//
-// GadgetClass field offsets (verified in 0xC2E50):
-//   +0x18 X, +0x1C Y, +0x20 Width, +0x24 Height, +0x30 ID, +0x50 caption.
-// ---------------------------------------------------------------------------
-struct MsgBoxButtonSlot {
-    void*       obj = nullptr;
-    const char* text = nullptr;
-};
-static MsgBoxButtonSlot g_msgButtons[3];
-static int  g_msgButton3X = 0;
-static int  g_msgButton3W = 0;
-static bool g_msgLayoutReady = false;
-
-static bool SameUtf8(const char* s, const char* expected)
-{
-    return s && expected && std::strcmp(s, expected) == 0;
-}
-
-static int MsgBoxFactor()
-{
-    int screenW = 640;
-    if (g_sym.ScreenWidth)
-        screenW = *reinterpret_cast<const int*>(g_sym.ScreenWidth);
-    return screenW == 320 ? 1 : 2;
-}
-
-static int GadgetX(void* obj)
-{
-    return obj ? *reinterpret_cast<int*>(static_cast<unsigned char*>(obj) + 0x18) : 0;
-}
-
-static int GadgetY(void* obj)
-{
-    return obj ? *reinterpret_cast<int*>(static_cast<unsigned char*>(obj) + 0x1C) : 0;
-}
-
-static int GadgetW(void* obj)
-{
-    return obj ? *reinterpret_cast<int*>(static_cast<unsigned char*>(obj) + 0x20) : 0;
-}
-
-static void SetGadgetX(void* obj, int x)
-{
-    if (obj) *reinterpret_cast<int*>(static_cast<unsigned char*>(obj) + 0x18) = x;
-}
-
-static void SetGadgetW(void* obj, int w)
-{
-    if (obj) *reinterpret_cast<int*>(static_cast<unsigned char*>(obj) + 0x20) = w;
-}
-
-// Called when the third button is being constructed. The first two objects are
-// already fully built and no button has been drawn yet, so rewriting X here is
-// picked up by the very first Draw_All.
-static void LayoutMsgBoxButtons()
-{
-    void* b1 = g_msgButtons[0].obj;
-    void* b2 = g_msgButtons[1].obj;
-    void* b3 = g_msgButtons[2].obj;
-    if (!b1 || !b2 || !b3) return;
-
-    const int factor = MsgBoxFactor();
-    const int margin = 10 * factor;
-    const int oldX1 = GadgetX(b1), y1 = GadgetY(b1);
-    const int oldX2 = GadgetX(b2);
-
-    // Original rules: x1 = dialogX + margin,
-    //                 x2 = dialogX + dialogW - margin - w2.
-    const int dialogX = oldX1 - margin;
-    const int dialogW = oldX2 - dialogX + margin + GadgetW(b2);
-    if (dialogW <= 0) return;
-
-    // The vanilla dialog is only 180px wide at 640x400. Three 60px buttons
-    // cannot fit, which is exactly why English looked fine (its wider dialog
-    // and different caption set) and Chinese overlaps. Size each button to its
-    // own caption with 8*factor padding, then lay them out with a small gap.
-    const int w1 = static_cast<int>(Hooked_StringWidth("放弃")) + 8 * factor;
-    const int w2 = static_cast<int>(Hooked_StringWidth("取消")) + 8 * factor;
-    const int w3 = static_cast<int>(Hooked_StringWidth("重新开始")) + 8 * factor;
-    const int gap = 4 * factor;
-    const int total = w1 + w2 + w3 + 2 * gap;
-    int start = dialogX + (dialogW - total) / 2;
-    if (start < dialogX) start = dialogX;
-
-    const int newX1 = start;
-    const int newX2 = start + w1 + gap;
-    g_msgButton3X = newX2 + w2 + gap;
-    g_msgButton3W = w3;
-
-    SetGadgetW(b1, w1);
-    SetGadgetW(b2, w2);
-    SetGadgetX(b1, newX1);
-    SetGadgetX(b2, newX2);
-    g_msgLayoutReady = true;
-
-    static int logged = 0;
-    if (logged++ < 4) {
-        Log("MSGBOXLAYOUT y=%d w=(%d,%d,%d) dialog=(%d,%d) old=(%d,%d) new=(%d,%d,%d) gap=%d",
-            y1, w1, w2, w3, dialogX, dialogW, oldX1, oldX2,
-            newX1, newX2, g_msgButton3X, gap);
-    }
-}
-
-static void Hooked_TextButtonCtor(void* self, int id, const char* text, uint64_t style,
-                                  int x, int y, int w, int h, int flags)
-{
-    if (self && id >= 1 && id <= 3) {
-        const int slot = id - 1;
-        const char* expected = slot == 0 ? "放弃" : slot == 1 ? "取消" : "重新开始";
-        if (SameUtf8(text, expected)) {
-            g_msgButtons[slot].obj = self;
-            g_msgButtons[slot].text = text;
-            if (slot == 2) LayoutMsgBoxButtons();
-        }
-    }
-    if (!g_origTextButtonCtor) return;
-    hook::CallOriginal(g_hookTextButtonCtor, g_origTextButtonCtor,
-                       self, id, text, style, x, y, w, h, flags);
-}
-
-static void Hooked_TextButtonDraw(void* self, bool forced)
-{
-    // WWMessageBox centres button 3 again after construction. Restore the
-    // computed even spacing immediately before its first draw.
-    if (g_msgLayoutReady && self == g_msgButtons[2].obj) {
-        SetGadgetX(self, g_msgButton3X);
-        SetGadgetW(self, g_msgButton3W);
-    }
-    if (!g_origTextButtonDraw) return;
-    hook::CallOriginal(g_hookTextButtonDraw, g_origTextButtonDraw, self, forced);
-}
-
 // ---- FMV subtitle drawing ------------------------------------------------
 // The VQA frame is a 320x200 indexed image. Writing here (before the game's
 // 2x interpolation) is the same path a native Westwood caption would use;
@@ -1738,15 +1482,6 @@ static void Hooked_TextButtonDraw(void* self, bool forced)
 static int  g_fmvInk = 41;      // last known good indices, used as fallback
 static int  g_fmvOutline = 0;
 
-// VQA movies animate their palette: the SAME palette index can map to a
-// different RGB on every frame. Picking "the brightest warm index" once per
-// subtitle frame therefore makes the caption change colour along with the
-// picture. Sample several frames instead and lock onto an index whose RGB
-// stays stable and bright across all samples. Samples reset on VQA_Open.
-static const int kFmvPalSamples = 8;
-static unsigned char g_fmvPalSamples[kFmvPalSamples][768];
-static int  g_fmvPalSampleCount = 0;
-static int  g_fmvInkLocked = 0;
 
 // The VQAHandle passed to VQA_Open is the ONE stable, compiler-agnostic anchor
 // for the movie's palette: handle->VQABuf->Drawer.Palette. Struct offsets
@@ -1865,120 +1600,7 @@ static const unsigned char* FindPaletteFromHandle()
     return FindPaletteAt(h, 0x1000);
 }
 
-static void FmvResetPaletteSamples()
-{
-    g_fmvPalSampleCount = 0;
-    g_fmvInkLocked = 0;
-}
 
-static void FmvAddPaletteSample(const unsigned char* pal)
-{
-    if (g_fmvPalSampleCount < kFmvPalSamples) {
-        memcpy(g_fmvPalSamples[g_fmvPalSampleCount], pal, 768);
-        ++g_fmvPalSampleCount;
-    }
-}
-
-// Choose an index whose displayed colour does NOT drift as the VQA palette
-// animates. Called once per subtitle frame; the first few frames are treated
-// as samples, then the result is locked for the rest of the movie.
-static void FmvChooseStableInk()
-{
-    const int n = g_fmvPalSampleCount;
-    if (n <= 0) return;
-
-    // CRITICAL: the palette bytes gated through VQPalettePtr are 8-bit RGB
-    // (0..255), NOT the 6-bit (0..63) VGA entries the original DOS engine used.
-    // The old decoder `(byte & 0x3f) * 4` folded 0xff and 0x3f onto the SAME
-    // value (252), so a genuinely DARK index (63,63,31) was scored as if it
-    // were bright gold and got locked -- the subtitle then went dark mid-movie.
-    // Decoding must use the raw byte. Verified against the on-disk dump where
-    // index 41 = (231,228,22); masking it with 0x3f produced the false (156,144,88).
-    //
-    // warmPct = (min(r,g)-b)*100/lum keeps a saturated gold/amber distinct from
-    // washed-out white: gold (247,243,31) is 40%, white (255,255,238) is ~3%.
-    // Brightness now DOMINATES the score (the user asked for the brightest
-    // readable caption); warmPct is only a floor to exclude pale/neutral hues.
-    const int kMinWarmPct = 12;  // >=12% warm hue (excludes white/blue/green)
-    const int kMinLum = 240;     // 8-bit average brightness floor (3 channels)
-
-    if (n == 1) {
-        const unsigned char* q = g_fmvPalSamples[0];
-        int provisional = -1, bestScore = -1;
-        for (int i = 0; i < 256; ++i) {
-            const int r = q[i*3], g = q[i*3+1], b = q[i*3+2];
-            const int lum = r + g + b;
-            const int warmPct = lum ? ((r < g ? r : g) - b) * 100 / lum : 0;
-            if (warmPct >= kMinWarmPct && lum >= kMinLum) {
-                const int score = lum + warmPct;
-                if (score > bestScore) { bestScore = score; provisional = i; }
-            }
-        }
-        if (provisional >= 0) g_fmvInk = provisional;
-        return;
-    }
-
-    if (n < kFmvPalSamples) return;
-
-    int best = -1, bestScore = -1000000000;
-    int outline = -1, outlineScore = 0x7fffffff;
-    for (int i = 0; i < 256; ++i) {
-        int minLum = 100000, maxLum = -1, sumLum = 0, minWarmPct = 100000;
-        for (int s = 0; s < n; ++s) {
-            const unsigned char* q = g_fmvPalSamples[s];
-            const int r = q[i*3], g = q[i*3+1], b = q[i*3+2];
-            const int lum = r + g + b;
-            sumLum += lum;
-            if (lum < minLum) minLum = lum;
-            if (lum > maxLum) maxLum = lum;
-            const int warmPct = lum ? ((r < g ? r : g) - b) * 100 / lum : 0;
-            if (warmPct < minWarmPct) minWarmPct = warmPct;
-        }
-        const int avgLum = sumLum / n;
-        // An index that stays near-black in EVERY frame makes a safe outline.
-        if (maxLum <= 90 && maxLum < outlineScore) { outlineScore = maxLum; outline = i; }
-        // BRIGHTEST stable warm index wins. Average brightness dominates;
-        // require a warm hue in every frame and mildly penalise dropouts.
-        if (avgLum >= kMinLum && minWarmPct >= kMinWarmPct) {
-            const int score = avgLum * 3 + minWarmPct * 2
-                            - (maxLum - minLum) / 2;
-            if (score > bestScore) { bestScore = score; best = i; }
-        }
-    }
-
-    if (best < 0) {
-        // No permanently-warm+bright entry (palette animates to near-black):
-        // take the brightest index by average luminance, tie-broken by warmth.
-        // Still 8-bit, still brightness-dominant, so a dark index cannot win.
-        for (int i = 0; i < 256; ++i) {
-            int sumLum = 0, sumWarm = 0;
-            for (int s = 0; s < n; ++s) {
-                const unsigned char* q = g_fmvPalSamples[s];
-                const int r = q[i*3], g = q[i*3+1], b = q[i*3+2];
-                const int lum = r + g + b;
-                sumLum += lum;
-                sumWarm += lum ? ((r < g ? r : g) - b) : 0;
-            }
-            const int score = sumLum;
-            if (score > bestScore) { bestScore = score; best = i; }
-        }
-    }
-
-    if (best >= 0) {
-        g_fmvInk = best;
-        if (outline >= 0) g_fmvOutline = outline;
-        g_fmvInkLocked = 1;
-        static int logged = 0;
-        if (logged++ < 6) {
-            const unsigned char* q0 = g_fmvPalSamples[0];
-            const unsigned char* qn = g_fmvPalSamples[n - 1];
-            Log("FMV PAL stable ink=%d outline=%d samples=%d score=%d first=%02x%02x%02x last=%02x%02x%02x",
-                best, outline, n, bestScore,
-                q0[best*3], q0[best*3+1], q0[best*3+2],
-                qn[best*3], qn[best*3+1], qn[best*3+2]);
-        }
-    }
-}
 
 // Read the palette the game actually uses to display the CURRENT frame.
 // Source 1 (authoritative, both compilers): the game's own VQPalette global,
@@ -2013,40 +1635,6 @@ static bool FmvReadCurrentPalette(unsigned char* pal)
     return false;
 }
 
-// Pin the caption colour into palette slot 255 so the subtitle is a FIXED
-// bright green regardless of what the VQA animation does to the rest of the
-// palette (no more transition flicker).
-//
-// Display pipeline (verified from upstream source):
-//   VQA_SetPalette():  pal[i] &= 0x3F;  pal[i] = min(63, pal[i] + pal[i]*15/100)
-//   Set_DD_Palette():  DAC = pal[i] << 2
-// The boost is IDEMPOTENT at the endpoints: 0 -> 0 and 63 -> 63. So writing
-// the pre-boost triple (0, 63, 0) into slot 255 yields displayed (0, 252, 0)
-// -- bright green -- whether we sample before or after the in-place boost.
-// Slot 255 is never used by the picture (measured <0.003% across all frame
-// dumps), so pinning it costs nothing visually.
-//
-// Called from Hooked_VQCallBack on every frame, BEFORE the game's original
-// callback runs Check_VQ_Palette_Set() -> VQA_SetPalette() -> Set_Palette().
-static void FmvPinGreenSlot()
-{
-    unsigned char* pp = nullptr;
-    if (!g_sym.VQPalettePtr) return;
-    __try { pp = *reinterpret_cast<unsigned char**>(g_sym.VQPalettePtr); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return; }
-    if (!pp || reinterpret_cast<uintptr_t>(pp) <= 0x10000) return;
-    MEMORY_BASIC_INFORMATION mbi;
-    if (VirtualQuery(pp, &mbi, sizeof(mbi)) != sizeof(mbi) ||
-        mbi.State != MEM_COMMIT ||
-        reinterpret_cast<const unsigned char*>(mbi.BaseAddress) + mbi.RegionSize < pp + 768) return;
-    __try {
-        pp[255 * 3 + 0] = 0;    // R
-        pp[255 * 3 + 1] = 63;   // G -> boosted 63 -> DAC 252
-        pp[255 * 3 + 2] = 0;    // B
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
-    static int logged = 0;
-    if (logged++ < 3) Log("FMV PIN green slot255=(0,63,0) -> DAC(0,252,0) pp=%p", (void*)pp);
-}
 
 // Upstream VQA palette pipeline (verified from the real source):
 //   common/vqapalette.cpp VQA_Flag_To_Set_Palette() stores a raw 8-bit frame
@@ -2099,13 +1687,6 @@ static void FmvShownRGB(const unsigned char* pal, bool raw8, int i,
 // bright caption; bright footage -> dark caption. A mild dark-colour penalty
 // keeps pure black from winning, and warm hues get a small tie-break bonus
 // (classic C&C look) without ever overriding readability.
-static double FmvContrast(int lumA, int lumB)
-{
-    const double ya = lumA / 765.0, yb = lumB / 765.0;
-    const double hi = ya > yb ? ya : yb;
-    const double lo = ya < yb ? ya : yb;
-    return (hi + 0.05) / (lo + 0.05);
-}
 
 static void FmvPickInkByRegion(const unsigned char* buffer, const unsigned char* pal,
                                int rx0, int ry0, int rx1, int ry1,
@@ -2333,7 +1914,6 @@ static int Hooked_VQAOpen(void* handle, const char* name, void* config)
     // A new handle means a new movie/palette, so restart the colour sampling.
     if (handle) {
         g_fmvHandle = handle;
-        FmvResetPaletteSamples();
     }
     if (!g_origVQAOpen) return 0;
     // --- Runtime DrawerCallback hook (compiler-agnostic) -------------------
@@ -2425,138 +2005,7 @@ static int Hooked_VQCallBack(unsigned char* buffer, int frame)
     return hook::CallOriginal(g_hookVQCallBack, g_origVQCallBack, buffer, frame);
 }
 
-static void EnsureShapePointers()
-{
-    static int tries = 0;
-    ++tries;
-    if (tries == 1 || tries % 100 == 0) {
-        int captured = 0;
-        for (const ShapeLabel& label : g_shapeLabels)
-            if (label.ptr) ++captured;
-        Log("SHAPES try=%d captured=%d/%d", tries, captured,
-            (int)(sizeof(g_shapeLabels) / sizeof(g_shapeLabels[0])));
-    }
-}
 
-static unsigned char* VpPixel(void* vp, int x, int y)
-{
-    if (!vp || x < 0 || y < 0) return nullptr;
-    VPView* v = static_cast<VPView*>(vp);
-    const int pitch = v->XAdd + v->Width + v->Pitch;
-    if (pitch <= 0 || x >= v->Width || y >= v->Height) return nullptr;
-    return reinterpret_cast<unsigned char*>(v->Offset) + (intptr_t)y * pitch + x;
-}
-
-static void FillRectVp(void* vp, int x, int y, int w, int h, unsigned char color)
-{
-    VPView* v = static_cast<VPView*>(vp);
-    if (!v || w <= 0 || h <= 0) return;
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x >= v->Width || y >= v->Height) return;
-    if (x + w > v->Width)  w = v->Width - x;
-    if (y + h > v->Height) h = v->Height - y;
-    unsigned char* row = VpPixel(v, x, y);
-    if (!row) return;
-    const int pitch = v->XAdd + v->Width + v->Pitch;
-    for (int i = 0; i < h; ++i, row += pitch) memset(row, color, w);
-}
-
-// CC_Draw_Shape receives window-relative coordinates; convert them to
-// screen space so the same VPView/DrawCjkString code used by Buffer_Print
-// can paint the overlay on LogicPage.
-static bool DrawWindowToScreen(void* lp, int window, int x, int y, int* sx, int* sy)
-{
-    if (!lp || !g_sym.WindowList || window < 0 || window >= 9) return false;
-    const int* wl = reinterpret_cast<const int*>(g_sym.WindowList) + window * 9;
-    VPView* v = static_cast<VPView*>(lp);
-    *sx = x + wl[0] + v->XPos;
-    *sy = y + wl[1] + v->YPos;
-    return true;
-}
-
-static void OverlayShapeLabel(void* lp, const void* shape, int x, int y, int window,
-                              const char* text, int ink, int face,
-                              int yOffset, int band, int width)
-{
-    // ShapeButtonClass and the sidebar cameos both draw through WINDOW_MAIN
-    // (origin 0,0), so CC_Draw_Shape's x/y are already screen coordinates.
-    // Do not reinterpret the stack arguments as a window index: in the
-    // shipping build those slots are pointer-sized and the low byte is the
-    // actual window number.
-    (void)window;
-    int sx = x, sy = y;
-    int frame_h = (g_origFrameHeight && shape) ? (int)g_origFrameHeight(shape) : 0;
-    const int top = sy + (yOffset >= 0 ? yOffset : frame_h + yOffset);
-    if (top < 0) return;
-
-    // Sample the plate background at its left edge; the centre would hit the
-    // white English glyph and turn the whole band white.
-    unsigned char bg = 0;
-    unsigned char* sample = VpPixel(lp, sx + 3, top + 2);
-    if (sample) bg = *sample;
-    FillRectVp(lp, sx + 1, top, width - 2, band, bg);
-
-    const int old_ink = vc_i18n::Ink();
-    const int old_face = vc_i18n::FacePx();
-    vc_i18n::SetInk(ink);
-    vc_i18n::SetFacePx(face);
-    vc_i18n::SelectFace(face);
-    const int tw = vc_i18n::Measure(text);
-    static int overlayLog = 0;
-    if (overlayLog++ < 30)
-        Log("SHAPEOVERLAY text=[%s] x=%d y=%d bg=%d ink=%d face=%d tw=%d",
-            text, sx + (width - tw) / 2, top, bg, ink, face, tw);
-    DrawCjkString(lp, text, sx + (width - tw) / 2, top, ink, bg);
-    vc_i18n::SetFacePx(old_face);
-    vc_i18n::SetInk(old_ink);
-}
-
-static void Hooked_CcDrawShape(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4,
-                               uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8)
-{
-    if (!g_origCcDrawShape) return;
-    hook::CallOriginal(g_hookCcDrawShape, g_origCcDrawShape,
-                       a1, a2, a3, a4, a5, a6, a7, a8);
-    const void* shapefile = reinterpret_cast<const void*>(a1);
-    const int x = static_cast<int>(a3);
-    const int y = static_cast<int>(a4);
-    const int window = static_cast<int>(a5 & 0xff);
-    // Confirm the game draws the rebaked (native Chinese) shape pointer.
-    for (int i = 0; i < g_rebakedCount; ++i) {
-        if (g_rebaked[i].zh == shapefile) {
-            static int drawn = 0;
-            if (drawn++ < 8)
-                Log("SHPDRAWN_ZH [%s] shape=%p x=%d y=%d", g_rebaked[i].caption,
-                    shapefile, x, y);
-            break;
-        }
-    }
-    if (!vc_i18n::Active() || !shapefile || !g_sym.LogicPage) return;
-
-    EnsureShapePointers();
-    void* lp = *reinterpret_cast<void**>(g_sym.LogicPage);
-    if (!lp) return;
-
-    // Every row was captured from the game's own Retrieve call, so pointer
-    // identity is exact: no filename guessing at draw time, and no unrelated
-    // SHP can be modified.
-    for (const ShapeLabel& label : g_shapeLabels) {
-        if (!label.ptr || label.ptr != shapefile) continue;
-        {
-            static int matches = 0;
-            if (matches++ < 20)
-                Log("SHAPEMATCH [%s] shape=%p x=%d y=%d win=%d a5=%llx a6=%llx a7=%llx a8=%llx",
-                    label.english, shapefile, x, y, window,
-                    (unsigned long long)a5, (unsigned long long)a6,
-                    (unsigned long long)a7, (unsigned long long)a8);
-        }
-        // The shape is now rebaked to native Chinese by Hooked_HiresRetrieve;
-        // do NOT paint a second caption on top (that was the old sticker hack).
-        (void)lp;
-        return;
-    }
-}
 
 // ---- stat panel: tag the ScorePrintClass that is currently typing --------
 // ScorePrintClass::Update() is reached through the class vtable. We discover
@@ -2811,24 +2260,29 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
             // never flushed -- the last character silently vanishes ("选择领"
             // instead of "选择领土", "下一任" without "务", "推进战" missing
             // "NOD 战"). Whenever a byte arrives while the palette is real,
-            // flush every deferred glyph first. Painting twice at the same
-            // position with the same ink is harmless; leaving one unpainted is not.
+            // flush deferred glyphs. Only a stream that has already seen its
+            // OWN gradient ramp may be flushed: the first byte arrives during
+            // a uniform white halo pass, which is not a usable colour.
+            bool repeat = false;
+            TyperStream* s = TyperStreamFor(y, x, c, &repeat);
+            if (s && !IsHaloPalette(g_sym.ColorXlat))
+                SnapshotStreamXlat(s->xlat, s->xlatValid);
             if (!IsHaloPalette(g_sym.ColorXlat)) {
                 for (size_t fi = 0; fi < g_typerStreams.size(); ++fi) {
                     TyperStream& fs = g_typerStreams[fi];
-                    if (!fs.pendingGlyph.empty()) {
-                        DrawCjkString(thisptr, fs.pendingGlyph.c_str(),
-                                      fs.pendingX, fs.pendingY, fg, bg);
+                    if (!fs.pendingGlyph.empty() && fs.xlatValid) {
+                        // Paint with the ramp captured for THIS line, never
+                        // the live one (GDI/NOD/hint use three different ramps).
+                        DrawDeferredGlyph(thisptr, fs, fg, bg);
                         static int flushLog = 0;
                         if (flushLog++ < 40)
-                            Log("FLUSH glyph=[%s] x=%d y=%d",
-                                fs.pendingGlyph.c_str(), fs.pendingX, fs.pendingY);
+                            Log("FLUSH glyph=[%s] x=%d y=%d ownxlat=%d",
+                                fs.pendingGlyph.c_str(), fs.pendingX, fs.pendingY,
+                                (int)fs.xlatValid);
                         fs.pendingGlyph.clear();
                     }
                 }
             }
-            bool repeat = false;
-            TyperStream* s = TyperStreamFor(y, x, c, &repeat);
             if (!s) {
                 if (c >= 0x80) {
                     // First byte of a new typewriter line: remember its row and
@@ -2839,6 +2293,9 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
                     fresh.lastByte = c;
                     fresh.lastSeen = g_typerTick;
                     fresh.valueSide = StatValueSide(x);
+                    // Remember THIS line's colour ramp before another
+                    // typewriter installs its own (Choose_Side rotates 3).
+                    SnapshotStreamXlat(fresh.xlat, fresh.xlatValid);
                     const size_t lead = Utf8LeadLength(c);
                     if (lead) {
                         fresh.seq.push_back(static_cast<char>(c));
@@ -2860,8 +2317,7 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
                     // line's real palette (green/red/blue) -- paint the
                     // deferred glyph there so its colour matches vanilla.
                     if (!s->pendingGlyph.empty() && !IsHaloPalette(g_sym.ColorXlat)) {
-                        DrawCjkString(thisptr, s->pendingGlyph.c_str(),
-                                      s->pendingX, s->pendingY, fg, bg);
+                        DrawDeferredGlyph(thisptr, *s, fg, bg);
                         static int colourLog = 0;
                         if (colourLog++ < 400)
                             Log("COLOUR glyph=[%s] x=%d y=%d xlat0=[%d,%d,%d,%d,%d,%d,%d,%d]",
@@ -2951,6 +2407,78 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
                                   thisptr, string, x, y, fg, bg);
 
     const char* translated = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, string);
+
+    // Briefing bodies arrive as ONE long multibyte string through Buffer_Print
+    // on builds where IniBrief/Get_TextBlock is not hooked (proven by trace:
+    // "IB call"=0 yet "BP cjk=[<entire briefing>]"). The legacy typewriter bills
+    // UTF-8 bytes at their tiny ASCII width and never reaches maxlinelen, so a
+    // 200-byte Chinese paragraph renders as ONE overlong line clipped by the
+    // dialog. vc_i18n::Draw honours a bare '\r' as a line break, so pre-insert
+    // breaks here -- regardless of which upper path produced the text. Short
+    // UI strings (<80 bytes) are left untouched.
+    std::string briefPrepared;
+    const size_t translatedLen = std::strlen(translated);
+    if (translatedLen >= 80 && vc_i18n::Active()) {
+        // Real glyph width from the live font: the game's own StringWidth reports
+        // 13 px per CJK glyph at fh=16 (4 glyphs "任务目标" -> w=52), ~7 px ASCII.
+        // Use the CURRENT viewport width minus the text origin and a right gutter,
+        // so the paragraph fills the dialog at any resolution. This replaces the
+        // old fixed 12*factor guess, which only filled half the window.
+        // The briefing dialog is centred in the viewport and the text starts
+        // ~40px inside its left edge, so x == dialogLeft + 40. By symmetry
+        // dialogRight == vp->Width - dialogLeft, hence the usable text width
+        // is (dialogRight - 40) - x == vp->Width - 2*x. Using vp->Width - x
+        // overflowed the narrower NOD#2 dialog (x=158 -> 324px usable, not
+        // 442px). Wider dialogs (GDI#1 x=69 -> 502px) still fill correctly.
+        const VPView* vp = static_cast<const VPView*>(thisptr);
+        int availPx = vp ? (vp->Width - 2 * x) : 480;
+        if (availPx < 160) availPx = 160;
+        const double cjkPx = 13.0, asciiPx = 7.0;
+
+        // NOTE: a stale translation can already contain old 18-byte/6-glyph
+        // '\r' breaks (seen as bytes=260 for a 247-byte TSV value). DROP every
+        // pre-existing break and re-wrap from scratch, otherwise those tight
+        // breaks survive and the NOD#2 briefing stays in the narrow 6-glyph
+        // layout. Only re-break on UTF-8 codepoint boundaries.
+        double used = 0.0;
+        const char* p = translated;
+        while (*p) {
+            const unsigned char c = static_cast<unsigned char>(*p);
+            if (c == '\r' || c == '\n') { ++p; continue; }   // discard stale break
+            size_t need = Utf8LeadLength(c);
+            if (need == 0) need = 1;                        // ASCII or stray byte
+            const double w = (need == 1) ? asciiPx : cjkPx;
+            if (used + w > availPx && used > 0) {
+                // Kinsoku: never start a line with closing punctuation. If the
+                // next codepoint is such a mark, keep it on this line (the
+                // 2*x gutter absorbs the few extra px) instead of leaving a
+                // lonely "，" or "）" at the head of the following line.
+                bool noStart = false;
+                if (need == 1) {
+                    noStart = std::strchr(",.;:!?)]}", static_cast<char>(c)) != nullptr;
+                } else if (need == 3 && p[1] && p[2]) {
+                    const unsigned char b1 = static_cast<unsigned char>(p[1]);
+                    const unsigned char b2 = static_cast<unsigned char>(p[2]);
+                    if (c == 0xEF && b1 == 0xBC)                 // U+FF01..U+FF0F
+                        noStart = (b2 >= 0x81 && b2 <= 0x8F) || (b2 >= 0x9A && b2 <= 0x9E);
+                    else if (c == 0xEF && b1 == 0xBD)            // U+FF10..U+FF1F
+                        noStart = (b2 >= 0x80 && b2 <= 0x9F);
+                    else if (c == 0xE3 && b1 == 0x80)            // U+3001/3002/300C/300D..
+                        noStart = (b2 >= 0x81 && b2 <= 0x8F);
+                }
+                if (!noStart) {
+                    briefPrepared.push_back('\r');
+                    used = 0.0;
+                }
+            }
+            for (size_t k = 0; k < need && p[k]; ++k) briefPrepared.push_back(p[k]);
+            p += need;
+            used += w;
+        }
+        translated = briefPrepared.c_str();
+        Log("brief BP wrapped bytes=%d -> %d avail=%d factor=%d",
+            (int)translatedLen, (int)briefPrepared.size(), availPx, ResolutionFactor());
+    }
 
     // Plain ASCII stays with the original Westwood blitter (keeps the
     // hand-drawn digits and Latin glyphs sharp).
@@ -3243,20 +2771,63 @@ static char* Hooked_IniTextBlock(void* thisptr, const char* section, char* buffe
     const char* zh = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, buffer);
     if (!zh || zh == buffer || !strcmp(zh, buffer)) return ret;
 
-    // Keep the translation inside the caller's buffer. The translation table
-    // may return a longer UTF-8 string than the original English; truncate on
-    // a codepoint boundary so the typewriter never sees a broken sequence.
-    size_t want = std::strlen(zh);
+    // CRITICAL: the game exe's Format_Window_String_Legacy() wraps text BYTE
+    // by byte and, when a line exceeds maxlinelen (200*factor px), backtracks
+    // with `while (*s != ' ' && *s != '\r' && *s != '\0') s--` looking for a
+    // break point. English briefings have a space every few words; Chinese has
+    // almost none (the NOD#2 text has ONE space in 247 bytes). A long unbroken
+    // CJK line therefore walks `s` off the front of the buffer and hangs the
+    // game, and byte-based wrapping also cuts UTF-8 codepoints in half.
+    //
+    // We MUST pre-insert '\r' ourselves -- on GCC builds there is no
+    // Char_Pixel_Width hook, so the game bills UTF-8 bytes at their tiny ASCII
+    // width and never reaches maxlinelen: the text renders as ONE overlong
+    // line that overflows the dialog. The only reliable break is our own '\r'.
+    //
+    // Do NOT use vc_i18n::WrapUtf8() here: it measures with CurFont().Advance(),
+    // and at INI-read time the briefing font is not selected yet, so Advance()
+    // collapses to ~0 and WrapUtf8 emits no breaks at all (single-line spill).
+    // Instead wrap by codepoint count, scaled by the live resolution factor.
+    // The C&C fonts are fixed bitmaps and scale with factor, so glyphs-per-line
+    // is effectively constant: ~12 at 1x, ~24 at 2x. ASCII counts half a
+    // glyph so "MCV"/"GDI" runs do not eat a whole line. This is deterministic
+    // and independent of font-selection timing.
+    std::string wrapped;
+    int wrapLines = 0;
+    {
+        const int factor = ResolutionFactor();          // 1 (320x200) or 2 (640x400)
+        const double kGlyphsPerLine = 12.0 * factor;
+        double lineLoad = 0.0;
+        const char* p = zh;
+        while (*p) {
+            const unsigned char c = static_cast<unsigned char>(*p);
+            size_t need = Utf8LeadLength(c);
+            if (need == 0) need = 1;                    // ASCII or stray byte
+            for (size_t k = 0; k < need && p[k]; ++k) wrapped.push_back(p[k]);
+            p += need;
+            lineLoad += (need == 1) ? 0.5 : 1.0;        // ASCII half-width
+            if (lineLoad >= kGlyphsPerLine && *p) {
+                wrapped.push_back('\r');
+                ++wrapLines;
+                lineLoad = 0.0;
+            }
+        }
+    }
+
+    // Keep the translation inside the caller's buffer. Truncate on a
+    // codepoint boundary so the typewriter never sees a broken sequence.
+    size_t want = wrapped.size();
     size_t cap = (size_t)size - 1;
     if (want > cap) {
         want = cap;
-        while (want > 0 && (((unsigned char)zh[want] & 0xC0) == 0x80)) --want;
+        while (want > 0 && (((unsigned char)wrapped[want] & 0xC0) == 0x80)) --want;
     }
     if (want == 0) return ret;
     const int origBytes = (int)std::strlen(buffer);
-    memcpy(buffer, zh, want);
+    memcpy(buffer, wrapped.c_str(), want);
     buffer[want] = 0;
-    Log("brief INI translated bytes=%d -> %d", origBytes, (int)want);
+    Log("brief INI translated bytes=%d -> %d wrapped=%d factor=%d lines=%d",
+        origBytes, (int)want, (int)wrapped.size(), ResolutionFactor(), wrapLines);
     return ret;
 }
 
@@ -3283,6 +2854,142 @@ static bool Hooked_ForceCD(int cd)
 {
     Log("Force_CD_Available(%d) -> true", cd);
     return true;
+}
+
+// ---- hooked Format_Window_String (briefing window root fix) --------------
+// The vanilla function measures each UTF-8 *byte* with a 1995 Western font
+// width table (one CJK glyph -> three random widths, some read past the table
+// into glyph graphics), then uses an unbounded backtrack loop to find a space
+// when a line exceeds maxlinelen. Chinese text has no spaces, so the pointer
+// walks before the buffer: the window width collapses to the minimum and NOD#2
+// hangs. We take over the entry, translate the whole buffer, wrap by CODEPOINT
+// at 13px/glyph (matching our DrawCjkString), and write '\r' back in place.
+//
+// Idempotency with the existing Hooked_BufferPrint wrap: msgbox computes
+// dialogWidth = MAX(formatWidth,50*f)+40*f, text_x = (640-dialogWidth)/2+20*f,
+// so BufferPrint's availPx = 640-2*text_x = formatWidth. If we set formatWidth
+// = T and wrap at T with the same 13px/7px metric, BufferPrint re-wraps at the
+// exact same T and reproduces identical breaks. Window and text then agree.
+static int Hooked_FormatWindow(char* string, int maxlinelen, int& width, int& height)
+{
+    width = 0;
+    height = 0;
+    if (!string || !*string) return 0;
+    if (!vc_i18n::Active())
+        return hook::CallOriginal(g_hookFormatWindow, g_origFormatWindow,
+                                  string, maxlinelen, width, height);
+
+    // Translate the WHOLE block at the source. Idempotent: already-translated
+    // CJK returns unchanged, so this covers both the GDI IniTextBlock path and
+    // the NOD path where the English reaches Format_Window_String directly.
+    const char* translated = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, string);
+    const size_t len = std::strlen(translated);
+
+    // Only briefings / long CJK paragraphs. Short UI strings and confirmation
+    // boxes keep the vanilla layout (buttons rely on their original widths).
+    bool has_cjk = false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(translated); *p; ++p) {
+        if (*p >= 0x80) { has_cjk = true; break; }
+    }
+    if (!has_cjk || len < 80) {
+        int rr = hook::CallOriginal(g_hookFormatWindow, g_origFormatWindow,
+                                    string, maxlinelen, width, height);
+        if (vc_i18n::Active() && has_cjk) {
+            // Short confirmation boxes (id=216 "确定要放弃当前任务吗?",
+            // Difficulty, Load/Save, ...) reach us already translated to UTF-8.
+            // The vanilla sizer bills every UTF-8 BYTE at its Western font
+            // width: 31 bytes of Chinese -> 435px (vs ~200px for the English
+            // original), so WWMessageBox sizes the dialog to 435+80 = 515px
+            // and the three buttons spread far apart. Re-measure by CODEPOINT
+            // without touching the string (the typewriter streams depend on
+            // its exact bytes), so the box matches the English layout.
+            // Bill each UTF-8 byte at a normal Latin glyph width (~7px) so
+            // the box matches the English original: "Do you want to abort
+            // the mission?" is 33 bytes (~200px), the Chinese is 31 bytes,
+            // so byte-count metric lands at the same dialog width.
+            int bytew = 0;
+            for (const char* q = translated; *q; ++q) bytew += 7;
+            const int oldw = width;
+            if (bytew > 0) width = bytew;
+            Log("FMT SHORT cjk bytes=%d w=%d->%d h=%d max=%d str=[%s]",
+                (int)len, oldw, width, height, maxlinelen, string);
+        }
+        return rr;
+    }
+
+    // Leave a small right gutter so kinsoku keeps a trailing punctuation mark
+    // without overflowing. maxlinelen = 255*factor (510 at 640x400).
+    const int T = maxlinelen - 16;
+    // Integer-only accumulation: NO floating point in this detour. MSVC emits
+    // `mov rax,rsp` + `movaps [rax-0x58],xmm6` prologs for functions that use
+    // doubles; several in-game callers enter with rsp%16==0 (the vanilla
+    // function starts with `sub rsp,0x20` and never needs alignment), so that
+    // movaps faults with 0xc0000005. Integer math keeps the prolog SSE-free.
+    const int cjkPx = 13, asciiPx = 7;
+
+    std::string wrapped;
+    wrapped.reserve(len + 32);
+    int used = 0;
+    int lines = 1;
+    const char* p = translated;
+    while (*p) {
+        const unsigned char c = static_cast<unsigned char>(*p);
+        if (c == '\r' || c == '\n') { ++p; continue; }   // drop stale breaks
+        size_t need = Utf8LeadLength(c);
+        if (need == 0) need = 1;
+        const int w = (need == 1) ? asciiPx : cjkPx;
+        if (used + w > T && used > 0) {
+            // Kinsoku: do not start a line with closing punctuation.
+            bool noStart = false;
+            if (need == 1) {
+                noStart = std::strchr(",.;:!?)]}", static_cast<char>(c)) != nullptr;
+            } else if (need == 3 && p[1] && p[2]) {
+                const unsigned char b1 = static_cast<unsigned char>(p[1]);
+                const unsigned char b2 = static_cast<unsigned char>(p[2]);
+                if (c == 0xEF && b1 == 0xBC)
+                    noStart = (b2 >= 0x81 && b2 <= 0x8F) || (b2 >= 0x9A && b2 <= 0x9E);
+                else if (c == 0xEF && b1 == 0xBD)
+                    noStart = (b2 >= 0x80 && b2 <= 0x9F);
+                else if (c == 0xE3 && b1 == 0x80)
+                    noStart = (b2 >= 0x81 && b2 <= 0x8F);
+            }
+            if (!noStart) {
+                wrapped.push_back('\r');
+                ++lines;
+                used = 0;
+            }
+        }
+        for (size_t k = 0; k < need && p[k]; ++k) wrapped.push_back(p[k]);
+        p += need;
+        used += w;
+    }
+
+    // The game's WWMessageBox::Process buffer is char[511]; never overflow it.
+    const size_t cap = 510;
+    size_t want = wrapped.size();
+    if (want > cap) want = cap;
+    // Re-count lines actually written, so height matches the drawn rows.
+    if (want < wrapped.size()) {
+        lines = 1;
+        for (size_t i = 0; i < want; ++i) if (wrapped[i] == '\r') ++lines;
+    }
+    memcpy(string, wrapped.c_str(), want);
+    string[want] = 0;
+
+    // Match the vertical advance DrawCjkString uses (CJK cell height), so the
+    // dialog is tall enough for every drawn row.
+    const int legacy_h = g_sym.FontHeight
+        ? (int)*reinterpret_cast<const int8_t*>(g_sym.FontHeight) : 12;
+    int cell = vc_i18n::FacePx() > 0 ? vc_i18n::FacePx() : vc_i18n::LineHeight();
+    if (cell < legacy_h) cell = legacy_h;
+    if (cell < 8) cell = 12;
+
+    width = T;
+    height = lines * cell;
+
+    Log("FMT brief bytes=%d -> %d lines=%d T=%d cell=%d w=%d h=%d",
+        (int)len, (int)want, lines, T, cell, width, height);
+    return lines;
 }
 
 // ---- install ------------------------------------------------------------
@@ -3381,12 +3088,13 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("ResolveSymbols FAILED - hooks disabled, game runs unmodified");
         return 1;
     }
-    Log("BUILD=2026-12-08-vqa-open-hook profile=%s BP=%llx(+%d) SW=%llx(+%d) xlat=%llx fh=%llx",
+    Log("BUILD=2026-12-09-msgfix profile=%s BP=%llx(+%d) SW=%llx(+%d) xlat=%llx fh=%llx",
         SymbolProfileName(g_sym.profile),
         (unsigned long long)g_sym.BufferPrint, g_sym.bpPatchSize,
         (unsigned long long)g_sym.StringPixelWidth, g_sym.swPatchSize,
         (unsigned long long)g_sym.ColorXlat,
         (unsigned long long)g_sym.FontHeight);
+    Log("FMT sym=%llx(+%d)", (unsigned long long)g_sym.FormatWindowString, g_sym.fmtPatchSize);
 
     // Initialise the CJK engine BEFORE hooks can fire.
     // Map captions are now translated purely by content inside the generic
@@ -3415,6 +3123,23 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
     }
     g_origBufferPrint = reinterpret_cast<BufferPrintFn>(g_sym.BufferPrint);
     g_origStringWidth = reinterpret_cast<StringPixelWidthFn>(g_sym.StringPixelWidth);
+
+    // Format_Window_String: codepoint-based wrapping + window sizing. This is
+    // the authoritative fix for the Chinese briefing window and the NOD#2 hang.
+    if (g_sym.FormatWindowString && g_sym.fmtPatchSize >= 14) {
+        if (hook::Install(g_hookFormatWindow,
+                          reinterpret_cast<void*>(g_sym.FormatWindowString),
+                          reinterpret_cast<void*>(Hooked_FormatWindow),
+                          g_sym.fmtPatchSize)) {
+            g_origFormatWindow = reinterpret_cast<FormatWindowStringFn>(g_sym.FormatWindowString);
+            Log("FormatWindow hook installed at %llx patch=%d",
+                (unsigned long long)g_sym.FormatWindowString, g_sym.fmtPatchSize);
+        } else {
+            Log("FormatWindow hook failed");
+        }
+    } else {
+        Log("FormatWindow symbol unavailable for this build");
+    }
 
     // Briefing support: translate the whole message before the byte-wise
     // typewriter, and advance one CJK glyph per completed UTF-8 sequence.
@@ -3500,13 +3225,6 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
     }
 #endif
 
-    // Shape-caption overlays and score-screen layout. These are TD-specific
-    // and optional: when a symbol is unavailable the game keeps the original
-    // English SHP captions rather than crashing on a guessed address.
-    g_origFrameHeight = reinterpret_cast<FrameHeightFn>(g_sym.FrameHeight);
-
-    // Capture the game's own SHP pointers on return from MIX lookups. Install
-    // these BEFORE CcDrawShape so every later draw can already see the slots.
     if (g_sym.HiresRetrieve && g_sym.hrPatchSize >= 14) {
         if (hook::Install(g_hookHiresRetrieve,
                           reinterpret_cast<void*>(g_sym.HiresRetrieve),
@@ -3552,38 +3270,6 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         }
     } else {
         Log("BuildFrame symbol unavailable for this build");
-    }
-
-    // True three-button layout fix for the Chinese abort/restart/cancel dialog.
-    // Hook the exact TextButtonClass ctor and Draw_Me used by WWMessageBox; the
-    // game's own layout code is left intact for every other dialog.
-    if (g_sym.TextButtonCtor && g_sym.tbPatchSize >= 14) {
-        if (hook::Install(g_hookTextButtonCtor,
-                          reinterpret_cast<void*>(g_sym.TextButtonCtor),
-                          reinterpret_cast<void*>(Hooked_TextButtonCtor),
-                          g_sym.tbPatchSize)) {
-            g_origTextButtonCtor = reinterpret_cast<TextButtonCtorFn>(g_sym.TextButtonCtor);
-            Log("TextButtonCtor hook installed at %llx (+%d)",
-                (unsigned long long)g_sym.TextButtonCtor, g_sym.tbPatchSize);
-        } else {
-            Log("TextButtonCtor hook failed");
-        }
-    } else {
-        Log("TextButtonCtor symbol unavailable for this build");
-    }
-    if (g_sym.TextButtonDraw && g_sym.tbdPatchSize >= 14) {
-        if (hook::Install(g_hookTextButtonDraw,
-                          reinterpret_cast<void*>(g_sym.TextButtonDraw),
-                          reinterpret_cast<void*>(Hooked_TextButtonDraw),
-                          g_sym.tbdPatchSize)) {
-            g_origTextButtonDraw = reinterpret_cast<TextButtonDrawFn>(g_sym.TextButtonDraw);
-            Log("TextButtonDraw hook installed at %llx (+%d)",
-                (unsigned long long)g_sym.TextButtonDraw, g_sym.tbdPatchSize);
-        } else {
-            Log("TextButtonDraw hook failed");
-        }
-    } else {
-        Log("TextButtonDraw symbol unavailable for this build");
     }
 
     if (g_sym.PlayMovie && g_sym.pmPatchSize >= 14) {
@@ -3637,18 +3323,6 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("VQAPlay symbol unavailable for this build");
     }
 
-    if (g_sym.CcDrawShape && g_sym.ccPatchSize >= 14) {
-        if (hook::Install(g_hookCcDrawShape, reinterpret_cast<void*>(g_sym.CcDrawShape),
-                          reinterpret_cast<void*>(Hooked_CcDrawShape), g_sym.ccPatchSize)) {
-            g_origCcDrawShape = reinterpret_cast<CcDrawShapeFn>(g_sym.CcDrawShape);
-            Log("CcDrawShape hook installed at %llx (+%d)",
-                (unsigned long long)g_sym.CcDrawShape, g_sym.ccPatchSize);
-        } else {
-            Log("CcDrawShape hook failed");
-        }
-    } else {
-        Log("CcDrawShape symbol unavailable for this build");
-    }
 
     if (g_sym.ScorePrintCtor && g_sym.spPatchSize >= 14) {
         if (hook::Install(g_hookScorePrintCtor, reinterpret_cast<void*>(g_sym.ScorePrintCtor),
@@ -3663,10 +3337,10 @@ extern "C" __declspec(dllexport) int VC_Inject_Init()
         Log("ScorePrintCtor symbol unavailable for this build");
     }
 
-    Log("hooks installed (BufferPrint +%d / StringWidth +%d / CharWidth +%d / BriefMsg +%d / ExtractStr +%d / Hires +%d / Mix +%d / BuildFrame +%d / TextBtn +%d / TextDraw +%d / CcDraw +%d / ScoreCtor +%d / PlayMovie +%d / VQCallBack +%d / VQAOpen +%d / VQAPlay +%d)",
+    Log("hooks installed (BufferPrint +%d / StringWidth +%d / CharWidth +%d / BriefMsg +%d / ExtractStr +%d / Hires +%d / Mix +%d / BuildFrame +%d / ScoreCtor +%d / PlayMovie +%d / VQCallBack +%d / VQAOpen +%d / VQAPlay +%d)",
         g_sym.bpPatchSize, g_sym.swPatchSize, g_sym.cwPatchSize, g_sym.bgPatchSize,
         g_sym.extractPatchSize, g_sym.hrPatchSize, g_sym.mrPatchSize, g_sym.bfPatchSize,
-        g_sym.tbPatchSize, g_sym.tbdPatchSize, g_sym.ccPatchSize, g_sym.spPatchSize,
+
         g_sym.pmPatchSize, g_sym.vqPatchSize, g_sym.vqaOpenPatchSize, g_sym.vqaPlayPatchSize);
     return 0;
 }
@@ -3677,12 +3351,9 @@ extern "C" __declspec(dllexport) int VC_Inject_Shutdown()
     hook::Remove(g_hookVQAOpen);
     hook::Remove(g_hookVQCallBack);
     hook::Remove(g_hookPlayMovie);
-    hook::Remove(g_hookTextButtonDraw);
-    hook::Remove(g_hookTextButtonCtor);
     hook::Remove(g_hookBuildFrame);
     hook::Remove(g_hookScoreUpdate);
     hook::Remove(g_hookScorePrintCtor);
-    hook::Remove(g_hookCcDrawShape);
     hook::Remove(g_hookMixRetrieve);
     hook::Remove(g_hookHiresRetrieve);
     hook::Remove(g_hookExtractString);
@@ -3691,6 +3362,7 @@ extern "C" __declspec(dllexport) int VC_Inject_Shutdown()
     hook::Remove(g_hookBGMessageBox);
     hook::Remove(g_hookIniBrief);
     hook::Remove(g_hookCharWidth);
+    hook::Remove(g_hookFormatWindow);
     hook::Remove(g_hookStringWidth);
     hook::Remove(g_hookBufferPrint);
     vc_i18n::Shutdown();

@@ -567,6 +567,66 @@ static bool LocateBriefingReaderUniversal(const std::vector<unsigned char>& d,
     return true;
 }
 
+// --- Compiler-agnostic Build_Frame locator (MinGW/GCC builds) -------------
+// The sidebar Repair/Sell/Map buttons are baked-English SHP plates. The MSVC
+// prolog signature in kTdFixSignatures never matches GCC, so without this the
+// DLL falls back to RewriteButtonInPlace, which collapses every keyframe onto
+// one payload: the pressed state loses its dark bevel and looks identical to
+// the raised state. Hooking Build_Frame instead lets the DLL repaint each
+// freshly decompressed frame in place, preserving every state's native bevel.
+//
+// GCC Build_Frame prolog (verified unique, RVA 0xdfa20 in vanillatd.exe.gcc):
+//   41 57 41 56 41 55 41 54 55 57 56 53 48 83 ec 58 c7 05 ...
+//   8 pushes + `sub rsp,0x58` = 16 bytes (an instruction boundary); the next
+//   instruction `mov dword [rip+disp32],0` is RIP-relative and must NOT be cut.
+// 18 bytes already match exactly once in .text; use that for safety.
+// Semantic guard: within the first ~0x180 bytes there must be `shl reg,3`
+// (framenumber << 3) and a word read of the frame header at [reg+8] (height).
+static bool LocateBuildFrameUniversal(const std::vector<unsigned char>& d,
+                                      const std::vector<Section>& secs,
+                                      uint32_t& outRva, int& outPatch)
+{
+    static const unsigned char prolog[] = {
+        0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,
+        0x55,0x57,0x56,0x53,0x48,0x83,0xec,0x58,0xc7,0x05
+    };
+    const Section* text = nullptr;
+    for (const auto& s : secs) if (!strncmp(s.name, ".text", 5)) { text = &s; break; }
+    if (!text) return false;
+
+    size_t begin = text->rawOff, end = begin + text->rawSize;
+    if (end > d.size()) end = d.size();
+    size_t hit = 0; int count = 0;
+    for (size_t i = begin; i + sizeof(prolog) <= end; ++i) {
+        if (memcmp(&d[i], prolog, sizeof(prolog))) continue;
+        if (++count == 1) hit = i;
+        if (count > 1) return false;   // must be unique
+    }
+    if (count != 1) return false;
+
+    // Semantic guard: `shl r/m64,3` (REX.W 48/49 C1 /4 03) and a word read
+    // of [reg+8] within the first 0x180 bytes (framenumber<<3 + header height).
+    size_t limit = hit + 0x180; if (limit > end) limit = end;
+    bool shl3 = false, hdr8 = false;
+    for (size_t i = hit; i + 4 <= limit; ++i) {
+        if ((d[i] == 0x48 || d[i] == 0x49) && d[i+1] == 0xc1 &&
+            (d[i+2] & 0xf8) == 0xe0 && d[i+3] == 0x03) { shl3 = true; }
+        if (d[i] == 0x0f && d[i+1] == 0xb7 && (d[i+2] & 0xc0) == 0x40 &&
+            d[i+3] == 0x08) { hdr8 = true; }
+        if (shl3 && hdr8) break;
+    }
+    if (!shl3 || !hdr8) return false;
+
+    uint32_t rva = 0;
+    for (const auto& s : secs)
+        if (hit >= s.rawOff && hit < s.rawOff + s.rawSize)
+            { rva = s.va + (uint32_t)(hit - s.rawOff); break; }
+    if (!rva) return false;
+    outRva = rva;
+    outPatch = 16;   // 8 pushes + sub rsp,0x58, at an instruction boundary
+    return true;
+}
+
 bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
 {
     std::vector<unsigned char> d;
@@ -730,6 +790,39 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
         out.swPatch = swPatchSize;
         out.swRipDisp = swRipDisp;
     }
+    // 4b) Format_Window_String: the function that sizes every WWMessageBox
+    //     (including the mission briefing) and rewrites it in place with '\r'.
+    //     Its byte-wise width accumulation plus unbounded backtrack is the
+    //     root cause of the narrow/collapsed Chinese briefing window and the
+    //     NOD#2 hang. Hooking the entry lets us wrap by codepoint and compute
+    //     the window ourselves. Two compiler prologs; both signatures verified
+    //     unique in their respective exe. Patch boundary is an instruction
+    //     edge (MSVC 14B, GCC 16B) observed by disassembly.
+    {
+        // MSVC: 48 89 5c 24 10 48 89 6c 24 18 56 41 56 41 57 48 83 ec 20 33 ed
+        //       (21B, unique). MUST start at the true function entry (0x392b0).
+        //       The old 14B signature started at 0x392c0 -- the 2nd byte of
+        //       `sub rsp,0x20` -- so CallOriginal executed `sub esp,0x20`
+        //       without REX.W, zeroing rsp's high 32 bits and faulting at +0x2b.
+        static const unsigned char fmtMsvc[] = {
+            0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,
+            0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x20,0x33,0xed};
+        // GCC : 41 57 41 56 41 55 41 54 55 57 56 53 48 83 ec 28 41 c7 00 00
+        //       (18B needed for uniqueness; the 16B prolog alone matches 38x)
+        static const unsigned char fmtGcc[] = {
+            0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x57,0x56,0x53,
+            0x48,0x83,0xec,0x28,0x41,0xc7,0x00,0x00};
+        size_t fo = UniqueSigInText(d, secs, fmtMsvc, sizeof(fmtMsvc));
+        int fpatch = 19; // cover 2 movs + 3 pushes + `sub rsp,0x20` (ends 0x392c3)
+        if (!fo) {
+            fo = UniqueSigInText(d, secs, fmtGcc, sizeof(fmtGcc));
+            fpatch = 16;
+        }
+        if (fo) {
+            out.FormatWindowString = rvaOf(fo);
+            out.fmtPatch = fpatch;
+        }
+    }
     if (peOff2) out.ProgEnd = rvaOf(peOff2);
     if (cdOff)  out.ForceCD = rvaOf(cdOff);
 
@@ -746,18 +839,14 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
         int patch = f.patchSize;
         switch (i) {
             case 0: out.ExtractString  = rva; out.esPatch  = patch; break;
-            case 1: out.CcDrawShape    = rva; out.ccPatch  = patch; break;
-            case 2: out.MixRetrieve    = rva; out.mrPatch  = patch; break;
-            case 3: out.HiresRetrieve  = rva; out.hrPatch  = patch; break;
-            case 4: out.FrameHeight    = rva; break; // address-only
-            case 5: out.ScorePrintCtor = rva; out.spPatch  = patch; break;
-            case 6: out.BuildFrame     = rva; out.bfPatch  = patch; break;
-            case 7: out.TextButtonCtor = rva; out.tbPatch  = patch; break;
-            case 8: out.TextButtonDraw = rva; out.tbdPatch = patch; break;
-            case 9: out.PlayMovie      = rva; out.pmPatch   = patch; break;
-            case 10: out.VQCallBack    = rva; out.vqPatch   = patch; break;
-            case 11: out.VQAOpen       = rva; out.vqaOpenPatch = patch; break;
-            case 12: out.VQAPlay       = rva; out.vqaPlayPatch = patch; break;
+case 1: out.MixRetrieve    = rva; out.mrPatch  = patch; break;
+case 2: out.HiresRetrieve  = rva; out.hrPatch  = patch; break;
+case 3: out.ScorePrintCtor = rva; out.spPatch  = patch; break;
+case 4: out.BuildFrame     = rva; out.bfPatch  = patch; break;
+case 5: out.PlayMovie      = rva; out.pmPatch   = patch; break;
+case 6: out.VQCallBack     = rva; out.vqPatch   = patch; break;
+case 7: out.VQAOpen        = rva; out.vqaOpenPatch = patch; break;
+case 8: out.VQAPlay        = rva; out.vqaPlayPatch = patch; break;
         }
     }
 
@@ -779,6 +868,18 @@ bool AdaptExe(const wchar_t* exePath, UniversalProfile& out)
         if (LocateVqaOpenUniversal(d, secs, rva, patch)) {
             out.VQAOpen = rva;
             out.vqaOpenPatch = patch;
+        }
+    }
+    // 6c2) Compiler-agnostic Build_Frame: on GCC the MSVC prolog signature
+    //      never matches, leaving BuildFrame=0 and forcing the lossy
+    //      RewriteButtonInPlace fallback (pressed state looks raised). Recover
+    //      the GCC function by its unique prolog + semantic guard. The MSVC
+    //      signature result is kept when present.
+    if (!out.BuildFrame) {
+        uint32_t bfRva = 0; int bfPatch = 0;
+        if (LocateBuildFrameUniversal(d, secs, bfRva, bfPatch)) {
+            out.BuildFrame = bfRva;
+            out.bfPatch = bfPatch;
         }
     }
 
@@ -899,21 +1000,21 @@ bool WriteProfileFile(const wchar_t* dir, const UniversalProfile& p)
         fwprintf(f, L"swRipDisp=%d\n", p.swRipDisp);
     }
     if (p.CharPixelWidth) fwprintf(f, L"CharPixelWidth=0x%08x\n", p.CharPixelWidth);
+    if (p.FormatWindowString) {
+        fwprintf(f, L"FormatWindowString=0x%08x\n", p.FormatWindowString);
+        fwprintf(f, L"fmtPatch=%d\n", p.fmtPatch ? p.fmtPatch : 16);
+    }
     if (p.ForceCD)  fwprintf(f, L"ForceCD=0x%08x\n", p.ForceCD);
     if (p.ProgEnd)  fwprintf(f, L"ProgEnd=0x%08x\n", p.ProgEnd);
     if (p.BGMessageBox) fwprintf(f, L"BGMessageBox=0x%08x\n", p.BGMessageBox);
     // True-fix hooks (signature-discovered). Written only when found, so the
     // DLL leaves them disabled when they are absent.
     if (p.ExtractString)  { fwprintf(f, L"ExtractString=0x%08x\n",  p.ExtractString);  fwprintf(f, L"esPatch=%d\n", p.esPatch); }
-    if (p.CcDrawShape)    { fwprintf(f, L"CcDrawShape=0x%08x\n",    p.CcDrawShape);    fwprintf(f, L"ccPatch=%d\n", p.ccPatch); }
     if (p.MixRetrieve)    { fwprintf(f, L"MixRetrieve=0x%08x\n",    p.MixRetrieve);    fwprintf(f, L"mrPatch=%d\n", p.mrPatch); }
     if (p.HiresRetrieve)  { fwprintf(f, L"HiresRetrieve=0x%08x\n",  p.HiresRetrieve);  fwprintf(f, L"hrPatch=%d\n", p.hrPatch); }
     if (p.IniBrief)       { fwprintf(f, L"IniBrief=0x%08x\n",       p.IniBrief);       fwprintf(f, L"ibPatch=%d\n", p.ibPatch); }
-    if (p.FrameHeight)      fwprintf(f, L"FrameHeight=0x%08x\n",      p.FrameHeight);
     if (p.ScorePrintCtor) { fwprintf(f, L"ScorePrintCtor=0x%08x\n", p.ScorePrintCtor); fwprintf(f, L"spPatch=%d\n", p.spPatch); }
     if (p.BuildFrame)     { fwprintf(f, L"BuildFrame=0x%08x\n",     p.BuildFrame);     fwprintf(f, L"bfPatch=%d\n", p.bfPatch); }
-    if (p.TextButtonCtor) { fwprintf(f, L"TextButtonCtor=0x%08x\n", p.TextButtonCtor); fwprintf(f, L"tbPatch=%d\n", p.tbPatch); }
-    if (p.TextButtonDraw) { fwprintf(f, L"TextButtonDraw=0x%08x\n", p.TextButtonDraw); fwprintf(f, L"tbdPatch=%d\n", p.tbdPatch); }
     if (p.PlayMovie)      { fwprintf(f, L"PlayMovie=0x%08x\n",      p.PlayMovie);      fwprintf(f, L"pmPatch=%d\n", p.pmPatch); }
     if (p.VQCallBack)     { fwprintf(f, L"VQCallBack=0x%08x\n",     p.VQCallBack);     fwprintf(f, L"vqPatch=%d\n", p.vqPatch); }
     if (p.VQPalettePtr)    fwprintf(f, L"VQPalettePtr=0x%08x\n",    p.VQPalettePtr);

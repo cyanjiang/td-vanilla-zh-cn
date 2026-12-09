@@ -8,21 +8,23 @@ struct UniversalProfile {
     uint64_t imageBase;
     uint32_t ColorXlat, FontWidth, FontHeight;
     uint32_t BufferPrint, StringPixelWidth, CharPixelWidth;
+    uint32_t FormatWindowString; // tiberiandawn/dialog.cpp::Format_Window_String
     uint32_t ProgEnd, ForceCD, BGMessageBox;
     int bpPatch, swPatch, cwPatch, bgPatch;
+    int fmtPatch; // instruction boundary for Format_Window_String hook (>=14)
     int swRipDisp;   // -1 = full patch; >=0 = stop before RIP-relative op (GCC SW at +12)
 
     // True-fix hooks (signature-discovered; 0 = not found / safely disabled).
     // These are MSVC-prolog signatures; a different compiler will not match and
     // these stay 0, so the game degrades to unpatched English art/score rather
     // than crashing on a guessed address.
-    uint32_t ExtractString, CcDrawShape, MixRetrieve, HiresRetrieve;
-    uint32_t ScorePrintCtor, BuildFrame, TextButtonCtor, TextButtonDraw, FrameHeight;
+    uint32_t ExtractString, MixRetrieve, HiresRetrieve;
+    uint32_t ScorePrintCtor, BuildFrame;
     uint32_t IniBrief;   // INIClass::Get_TextBlock(section, buf, size) used for Briefing
     int ibPatch;
     uint32_t PlayMovie, VQCallBack, VQPalettePtr;
     uint32_t VQAOpen, VQAPlay;   // for movies played from a pre-opened VQA handle
-    int esPatch, ccPatch, mrPatch, hrPatch, spPatch, bfPatch, tbPatch, tbdPatch;
+    int esPatch, mrPatch, hrPatch, spPatch, bfPatch;
     int pmPatch, vqPatch, vqaOpenPatch, vqaPlayPatch;
 };
 

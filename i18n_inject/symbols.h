@@ -10,6 +10,7 @@ struct GameSymbols {
     uint64_t BufferPrint;       // common/font.cpp::Buffer_Print
     uint64_t StringPixelWidth;  // common/font.cpp::String_Pixel_Width
     uint64_t CharPixelWidth;    // common/font.cpp::Char_Pixel_Width(char)
+    uint64_t FormatWindowString;// tiberiandawn/dialog.cpp::Format_Window_String(char*,int,int&,int&)
     uint64_t FontHeight;        // char global
     uint64_t FontYSpacing;      // int global, 0 if unknown
     uint64_t ColorXlat;         // unsigned char[16][16] (also the font palette)
@@ -20,16 +21,10 @@ struct GameSymbols {
     uint64_t VisiblePage;       // GraphicViewPortClass global, 0 if unknown
     uint64_t HiddenPage;        // GraphicViewPortClass global, 0 if unknown
     uint64_t GamePalette;       // PaletteClass (256 RGBClass entries), 0 if unknown
-    uint64_t LogicPage;         // GraphicViewPortClass* global, 0 if unknown
-    uint64_t WindowList;        // int[9][9] global, 0 if unknown
-    uint64_t CcDrawShape;       // CC_Draw_Shape(shapefile, frame, x, y, window, flags, ...)
     uint64_t MixRetrieve;       // MixFileClass<CCFileClass,RCEngine>::Retrieve(name)
     uint64_t HiresRetrieve;     // Hires_Retrieve(name): adds H prefix at 640x400
-    uint64_t FrameHeight;       // Get_Build_Frame_Height(shapefile)
     uint64_t ScorePrintCtor;    // ScorePrintClass(int string, int x, int y, ...)
     uint64_t BuildFrame;        // common/keyframe.cpp::Build_Frame(shape, frame, buffer)
-    uint64_t TextButtonCtor;    // TextButtonClass(const char* text, ...) for WWMessageBox buttons
-    uint64_t TextButtonDraw;    // TextButtonClass::Draw_Me(bool)
     uint64_t ScreenWidth;       // int global, 320 or 640
     uint64_t ExtractString;     // common/dipthong.cpp::Extract_String(data, id), 0 if unknown
     uint64_t PlayMovie;         // tiberiandawn/conquer.cpp::Play_Movie(name, theme, clrscrn)
@@ -41,23 +36,19 @@ struct GameSymbols {
     int      vqaPlayPatchSize;  // instruction boundary for VQA_Play hook
     int      pmPatchSize;       // instruction boundary for Play_Movie hook
     int      vqPatchSize;       // instruction boundary for VQ_Call_Back hook
-    int      ccPatchSize;       // instruction boundary for CC_Draw_Shape hook
     int      spPatchSize;       // instruction boundary for ScorePrintClass ctor hook
     int      bfPatchSize;       // instruction boundary for Build_Frame hook
-    int      tbPatchSize;       // instruction boundary for TextButtonClass ctor hook
-    int      tbdPatchSize;      // instruction boundary for TextButtonClass::Draw_Me hook
     int      hrPatchSize;       // instruction boundary for Hires_Retrieve hook
     int      mrPatchSize;       // instruction boundary for Mix Retrieve hook
     int      extractPatchSize;  // instruction boundary for Extract_String hook
     int      bpPatchSize;       // instruction boundary, >= 14
+    int      fmtPatchSize;      // instruction boundary for Format_Window_String, >= 14, 0 if unknown
     int      swPatchSize;       // instruction boundary, >= 14
     int      cwPatchSize;       // instruction boundary, >= 14, 0 if unknown
     int      bgPatchSize;       // instruction boundary, >= 14, 0 if unknown
     int      ibPatchSize;       // instruction boundary for IniBrief hook
     int      swRipDispOffset;   // start of RIP-relative instruction in SW prolog, or -1
     int      profile;           // 1..6 = known build, 7 = signature scan
-    bool     tdMapLayoutValid;  // legacy profile fingerprint; no longer used to
-                                // write or read build-specific data addresses.
     bool     valid;
 };
 
