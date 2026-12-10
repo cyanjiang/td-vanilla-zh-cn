@@ -48,6 +48,7 @@ tools/fmv_selftest.png
 *.vqa
 *.wav
 *.srt
+!assets/fmv/fmv_zh-cn.srt
 *.disasm.txt
 *.dmp
 i18n_inject/engine/test_fmv.cpp

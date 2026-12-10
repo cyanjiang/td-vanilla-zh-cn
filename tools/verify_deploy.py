@@ -87,26 +87,26 @@ def main():
     else:
         print("OK  旧表 td/ui/vc/local 已清理")
 
-    subtitles = GAME / "i18n" / "zh-cn" / "subtitles"
-    if subtitles.exists():
-        ok = False
-        print("FAIL TS 字幕目录未清理: " + str(subtitles))
-    else:
-        print("OK  TS 字幕目录已清理")
-
-    print("\n=== FMV 字幕表 ===")
-    fmv = GAME / "i18n" / "zh-cn" / "fmv_zh-cn.tsv"
+    print("\n=== FMV 字幕（单文件 SRT，独立于字串表）===")
+    fmv = GAME / "i18n" / "zh-cn" / "subtitles" / "fmv_zh-cn.srt"
     if not fmv.exists():
         ok = False
-        print("FAIL fmv_zh-cn.tsv 未部署")
+        print("FAIL fmv_zh-cn.srt 未部署")
     else:
         lines = fmv.read_text(encoding="utf-8").splitlines()
-        translated = sum(1 for line in lines[1:] if line.count("\t") == 5 and line.split("\t")[5])
-        if translated:
-            print(f"OK  fmv_zh-cn.tsv 已翻译 {translated} 行")
+        movies = sum(1 for line in lines if line.startswith("NOTE movie="))
+        cues = sum(1 for line in lines if " --> " in line)
+        if movies and cues:
+            print(f"OK  fmv_zh-cn.srt 已部署 {movies} 部影片 / {cues} 条字幕")
         else:
             ok = False
-            print("FAIL fmv_zh-cn.tsv 中文列为空")
+            print("FAIL fmv_zh-cn.srt 内容为空或格式错误")
+    old_tsv = GAME / "i18n" / "zh-cn" / "fmv_zh-cn.tsv"
+    if old_tsv.exists():
+        ok = False
+        print("FAIL 旧 fmv_zh-cn.tsv 未清理: " + str(old_tsv))
+    else:
+        print("OK  旧 fmv_zh-cn.tsv 已清理")
 
     print("\nVERIFY_" + ("OK" if ok else "FAIL"))
 
