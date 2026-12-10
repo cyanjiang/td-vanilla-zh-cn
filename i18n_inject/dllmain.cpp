@@ -1968,8 +1968,9 @@ static int Hooked_VQCallBack(unsigned char* buffer, int frame)
 {
     // Draw timed Chinese subtitles directly into the VQA frame buffer before
     // the game's 2x scale. VC_I18N_FMV_TEST forces a fixed caption on every
-    // frame for diagnosis; otherwise the frame-number index into fmv_zh-cn.tsv
-    // decides. Movies with no translated row draw nothing.
+    // frame for diagnosis; otherwise the frame is converted to real seconds
+    // and matched against the SRT cue timeline in subtitles/fmv_zh-cn.srt.
+    // Movies with no translated cue draw nothing.
     // Gate on the FMV subtitle slot, NOT on PlayMovie hook installation.
     // PlayMovie is only one way a movie name reaches the slot; the choose-side
     // intro sets it via VQA_Play. On builds where PlayMovie can't be located

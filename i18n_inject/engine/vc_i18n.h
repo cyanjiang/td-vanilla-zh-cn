@@ -17,7 +17,7 @@
 //   ui.tsv      English-literal lookup        (covers hard-coded UI strings, TD-only)
 //   vc.tsv      hand-edited overrides (Tiberian Dawn briefings)
 //   *.ckf       multi-size Chinese bitmap fonts
-//   subtitles/  .cksub movie subtitle timelines
+//   subtitles/fmv_zh-cn.srt  single-file Chinese FMV subtitles (SRT + NOTE movie=)
 
 #ifndef VC_I18N_H
 #define VC_I18N_H
@@ -157,8 +157,10 @@ bool LoadMovieSubtitles(const char* vqa_filename);
 const char* SubtitleAt(double progress_percent);
 void ClearSubtitles();
 
-// Frame-accurate FMV subtitles: fmv_zh-cn.tsv with columns
-// movie / start_frame / end_frame / speaker / english / chinese.
+// FMV subtitles from a single standard-SRT file (subtitles/fmv_zh-cn.srt),
+// independent of the string table. Movies are separated by NOTE movie=xxx
+// lines; timestamps are real voice times (HH:MM:SS,mmm). The runtime converts
+// the VQ callback frame index to seconds at 15 fps before matching.
 // Names are normalised to lower case without the .vqa extension.
 bool LoadFmvTable(const std::string& path);
 bool LoadFmvMovie(const char* vqa_filename);

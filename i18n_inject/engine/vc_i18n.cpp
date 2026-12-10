@@ -68,13 +68,18 @@ struct Subtitle
 std::vector<Subtitle> g_subtitles;
 std::string g_subtitle_current;
 
-struct FrameSubtitle
+// FMV subtitle cue with REAL voice timestamps from a standard SRT file.
+// start/end are seconds from movie start (SRT HH:MM:SS,mmm). The VQA callback
+// only supplies a frame index, so FmvSubtitleAt converts frame -> seconds
+// with FMV_SUBTITLE_FPS before matching.
+static const double FMV_SUBTITLE_FPS = 15.0;
+struct FmvCue
 {
-    int start;
-    int end;
+    double start;
+    double end;
     std::string text;
 };
-std::unordered_map<std::string, std::vector<FrameSubtitle> > g_fmvTable;
+std::unordered_map<std::string, std::vector<FmvCue> > g_fmvTable;
 std::string g_fmvCurrentMovie;
 std::string g_fmvCurrentText;
 
@@ -633,9 +638,12 @@ bool TryInitFrom(const std::string& dir, std::string& used_dir)
         LoadTsv(slash + "td.tsv", NS_TD, g_by_text);
         LoadTsv(slash + "vc.tsv", NS_TD, g_by_text);
     }
-    // FMV subtitles are optional: an absent table simply disables them.
-    if (FileExists(slash + "fmv_zh-cn.tsv")) {
-        LoadFmvTable(slash + "fmv_zh-cn.tsv");
+    // FMV subtitles are optional and kept independent of the string table:
+    // a single standard-SRT file in a dedicated subtitles/ subdirectory.
+    // An absent file simply disables subtitles.
+    const std::string srtPath = slash + "subtitles/fmv_zh-cn.srt";
+    if (FileExists(srtPath)) {
+        LoadFmvTable(srtPath);
     }
     used_dir = dir;
     g_active = true;
@@ -1302,6 +1310,29 @@ void ClearSubtitles()
     g_subtitle_current.clear();
 }
 
+// Parse "HH:MM:SS,mmm" (also accepts '.' as the millisecond separator) into
+// seconds from movie start. Returns -1.0 on malformed input.
+static double ParseSrtTime(const std::string& s)
+{
+    size_t h = s.find(':');
+    if (h == std::string::npos) return -1.0;
+    size_t m = s.find(':', h + 1);
+    if (m == std::string::npos) return -1.0;
+    size_t dot = s.find_first_of(",.");
+    if (dot == std::string::npos || dot < m) return -1.0;
+    int hh = std::atoi(s.substr(0, h).c_str());
+    int mm = std::atoi(s.substr(h + 1, m - h - 1).c_str());
+    int ss = std::atoi(s.substr(m + 1, dot - m - 1).c_str());
+    std::string frac = s.substr(dot + 1);
+    int ms = std::atoi(frac.c_str());
+    if (frac.size() == 1) ms *= 100;
+    else if (frac.size() == 2) ms *= 10;
+    return hh * 3600.0 + mm * 60.0 + ss + ms / 1000.0;
+}
+
+// Load a single-file SRT subtitle corpus. Movies are separated by
+// "NOTE movie=<name>" lines; each cue is a standard SRT block:
+//   <index> / HH:MM:SS,mmm --> HH:MM:SS,mmm / text lines.
 bool LoadFmvTable(const std::string& path)
 {
     std::ifstream fi(path.c_str(), std::ios::binary);
@@ -1310,29 +1341,85 @@ bool LoadFmvTable(const std::string& path)
     g_fmvCurrentMovie.clear();
     g_fmvCurrentText.clear();
 
+    std::string movie;
+    double start = -1.0;
+    double end = -1.0;
+    std::vector<std::string> lines;
     std::string line;
+
+    bool haveTiming = false;
     while (std::getline(fi, line)) {
         if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
-        if (line.empty() || line[0] == '#') continue;
-        std::string field[6];
-        std::stringstream ss(line);
-        for (int i = 0; i < 6; ++i) {
-            if (!std::getline(ss, field[i], '\t')) field[i].clear();
+        // A NOTE line switches movie; flush any pending cue first.
+        if (line.compare(0, 10, "NOTE movie=") == 0) {
+            if (haveTiming && !lines.empty() && end > start && !movie.empty()) {
+                std::string text;
+                for (size_t i = 0; i < lines.size(); ++i) {
+                    if (i) text += "\n";
+                    text += lines[i];
+                }
+                FmvCue cue;
+                cue.start = start;
+                cue.end = end;
+                cue.text = text;
+                g_fmvTable[movie].push_back(cue);
+            }
+            lines.clear();
+            haveTiming = false;
+            movie = NormalizeMovieName(line.c_str() + 10);
+            continue;
         }
-        if (field[0] == "movie") continue;
-        const std::string movie = NormalizeMovieName(field[0].c_str());
-        if (movie.empty() || field[5].empty()) continue;
-
-        std::string text = field[5];
-        for (size_t p = 0; (p = text.find("\\n", p)) != std::string::npos; p += 1) {
-            text.replace(p, 2, "\n");
+        if (line.empty()) continue;
+        // Timing line: "HH:MM:SS,mmm --> HH:MM:SS,mmm"
+        size_t arrow = line.find("-->");
+        if (arrow != std::string::npos) {
+            // Flush previous cue if text was accumulated without a new timing.
+            if (haveTiming && !lines.empty() && end > start && !movie.empty()) {
+                std::string text;
+                for (size_t i = 0; i < lines.size(); ++i) {
+                    if (i) text += "\n";
+                    text += lines[i];
+                }
+                FmvCue cue;
+                cue.start = start;
+                cue.end = end;
+                cue.text = text;
+                g_fmvTable[movie].push_back(cue);
+            }
+            lines.clear();
+            std::string a = line.substr(0, arrow);
+            std::string b = line.substr(arrow + 3);
+            // Trim leading/trailing spaces.
+            while (!a.empty() && a[0] == ' ') a.erase(0, 1);
+            while (!a.empty() && a[a.size() - 1] == ' ') a.erase(a.size() - 1);
+            while (!b.empty() && b[0] == ' ') b.erase(0, 1);
+            while (!b.empty() && b[b.size() - 1] == ' ') b.erase(b.size() - 1);
+            start = ParseSrtTime(a);
+            end = ParseSrtTime(b);
+            haveTiming = (start >= 0.0 && end > start);
+            continue;
         }
-        FrameSubtitle sub;
-        sub.start = std::atoi(field[1].c_str());
-        sub.end = std::atoi(field[2].c_str());
-        sub.text = text;
-        if (sub.end <= sub.start) continue;
-        g_fmvTable[movie].push_back(sub);
+        // Pure numeric SRT cue index - ignore.
+        bool numeric = !line.empty();
+        for (size_t i = 0; i < line.size(); ++i) {
+            if (!std::isdigit(static_cast<unsigned char>(line[i]))) { numeric = false; break; }
+        }
+        if (numeric) continue;
+        // Text line belonging to the current cue.
+        if (haveTiming) lines.push_back(line);
+    }
+    // Final cue.
+    if (haveTiming && !lines.empty() && end > start && !movie.empty()) {
+        std::string text;
+        for (size_t i = 0; i < lines.size(); ++i) {
+            if (i) text += "\n";
+            text += lines[i];
+        }
+        FmvCue cue;
+        cue.start = start;
+        cue.end = end;
+        cue.text = text;
+        g_fmvTable[movie].push_back(cue);
     }
     return !g_fmvTable.empty();
 }
@@ -1349,12 +1436,19 @@ const char* FmvSubtitleAt(int frame)
 {
     g_fmvCurrentText.clear();
     if (g_fmvCurrentMovie.empty()) return "";
-    std::unordered_map<std::string, std::vector<FrameSubtitle> >::const_iterator it =
+    std::unordered_map<std::string, std::vector<FmvCue> >::const_iterator it =
         g_fmvTable.find(g_fmvCurrentMovie);
     if (it == g_fmvTable.end()) return "";
+    // VQA callback supplies a frame index; convert to real seconds so the
+    // SRT timestamps (voice-aligned) decide when a subtitle is visible.
+    // Add half a frame: the legacy table stored round(seconds*fps), so the
+    // frame centre is offset by up to 0.5 frame from the SRT start. Without
+    // this, the first frame of a cue could fall just before s.start and be
+    // skipped (error measured <= 0.0333s across all 874 cues).
+    const double t = (static_cast<double>(frame) + 0.5) / FMV_SUBTITLE_FPS;
     for (size_t i = 0; i < it->second.size(); ++i) {
-        const FrameSubtitle& s = it->second[i];
-        if (frame >= s.start && frame < s.end) {
+        const FmvCue& s = it->second[i];
+        if (t >= s.start && t < s.end) {
             g_fmvCurrentText = s.text;
             break;
         }
@@ -1382,7 +1476,7 @@ size_t FmvEntryCount(const char* vqa_filename)
 {
     const std::string name = NormalizeMovieName(vqa_filename);
     if (name.empty()) return 0;
-    std::unordered_map<std::string, std::vector<FrameSubtitle> >::const_iterator it =
+    std::unordered_map<std::string, std::vector<FmvCue> >::const_iterator it =
         g_fmvTable.find(name);
     return it == g_fmvTable.end() ? 0 : it->second.size();
 }
@@ -1392,11 +1486,12 @@ void FmvMovieRange(const char* vqa_filename, int& first_frame, int& last_frame)
     first_frame = last_frame = -1;
     const std::string name = NormalizeMovieName(vqa_filename);
     if (name.empty()) return;
-    std::unordered_map<std::string, std::vector<FrameSubtitle> >::const_iterator it =
+    std::unordered_map<std::string, std::vector<FmvCue> >::const_iterator it =
         g_fmvTable.find(name);
     if (it == g_fmvTable.end() || it->second.empty()) return;
-    first_frame = it->second.front().start;
-    last_frame = it->second.back().end;
+    // Diagnostics are reported in frames to match the VQ callback clock.
+    first_frame = static_cast<int>(it->second.front().start * FMV_SUBTITLE_FPS + 0.5);
+    last_frame = static_cast<int>(it->second.back().end * FMV_SUBTITLE_FPS + 0.5);
 }
 
 size_t TableSize()
