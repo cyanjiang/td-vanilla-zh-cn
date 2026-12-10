@@ -1351,7 +1351,9 @@ bool LoadFmvTable(const std::string& path)
     while (std::getline(fi, line)) {
         if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
         // A NOTE line switches movie; flush any pending cue first.
-        if (line.compare(0, 10, "NOTE movie=") == 0) {
+        // "NOTE movie=" is 11 chars; comparing only 10 ("NOTE movie") never
+        // matches and silently drops every cue. Keep this length in sync.
+        if (line.compare(0, 11, "NOTE movie=") == 0) {
             if (haveTiming && !lines.empty() && end > start && !movie.empty()) {
                 std::string text;
                 for (size_t i = 0; i < lines.size(); ++i) {
@@ -1366,7 +1368,7 @@ bool LoadFmvTable(const std::string& path)
             }
             lines.clear();
             haveTiming = false;
-            movie = NormalizeMovieName(line.c_str() + 10);
+            movie = NormalizeMovieName(line.c_str() + 11);
             continue;
         }
         if (line.empty()) continue;
