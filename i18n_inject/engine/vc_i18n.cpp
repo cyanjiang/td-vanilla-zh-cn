@@ -46,6 +46,10 @@ const char* kFontFiles[] = {"fnt8.ckf",
                             "fnt16.ckf",
                             "fnt17.ckf",
                             "fnt20.ckf",
+                            // True 32px face, selected ONLY for the VCR
+                            // mission-end banner via SelectFace(32). Sorted
+                            // to the top of g_fonts by LineHeight after load.
+                            "fnt32.ckf",
                             "fnt10ro.ckf",
                             "fnt12r.ckf",
                             "fnt12ro.ckf",
