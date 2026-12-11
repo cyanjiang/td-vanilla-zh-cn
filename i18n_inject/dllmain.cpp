@@ -917,6 +917,18 @@ static bool IsTopTabLabel(const char* text)
     return std::strcmp(text, kOptions) == 0 || std::strcmp(text, kSidebar) == 0;
 }
 
+// VCR mission-end banner paints exactly two words through Fancy_Text_Print:
+// TXT_MISSION (id 647) = "任务" and TXT_SCENARIO_WON (id 22) = "完成". These
+// short strings can also appear elsewhere, so callers additionally require a
+// tall legacy FontHeight (the VCR font) before applying the 2x glyph zoom.
+static bool IsVcrBannerText(const char* text)
+{
+    static const char kMission[] = "\xe4\xbb\xbb\xe5\x8a\xa1"; // 任务
+    static const char kDone[]    = "\xe5\xae\x8c\xe6\x88\x90"; // 完成
+    if (!text) return false;
+    return std::strcmp(text, kMission) == 0 || std::strcmp(text, kDone) == 0;
+}
+
 // Metal tab captions ("Options" / "Sidebar") are drawn by TabClass with a
 // MetalScheme ramp installed in ColorXlat[0][1..5] (e.g. [1,4,166,41,3]).
 // Slot 1 is only the fg marker (value 1 -> near-black), so returning fg made
@@ -1174,9 +1186,27 @@ static int DrawCjkString(void* thisptr, const char* text, int x, int y, int fg, 
 
     int legacy_height = g_sym.FontHeight
         ? (int)*reinterpret_cast<const int8_t*>(g_sym.FontHeight) : 12;
-    if (vc_i18n::FacePx() > 0) vc_i18n::SelectFace(vc_i18n::FacePx());
-    else vc_i18n::SelectFont(legacy_height);
+
+    // VCR banner ("任务完成" at mission end) is drawn with VCR.FNT, whose
+    // FontHeight is far larger than the 12/16 used by ordinary UI text. The
+    // CKF faces top out at ~20px, so a plain SelectFont renders the banner
+    // much smaller than the original English. Zoom the 1-bit glyph by an
+    // integer factor to recover the large look without blurring the strokes.
+    // Only touches plain, unpinned Buffer_Print calls with a tall legacy face;
+    // briefing / top-tab / button call sites pin FacePx and are left alone.
+    const int oldScale = vc_i18n::GlyphScale();
+    const bool vcrBanner = (vc_i18n::FacePx() <= 0 && legacy_height >= 20
+                            && IsVcrBannerText(text));
+    if (vcrBanner) {
+        vc_i18n::SelectFace(16);     // fnt16: 15px cell, crisp when doubled
+        vc_i18n::SetGlyphScale(2);   // 15px * 2 = 30px, ~= the 32px target
+    } else if (vc_i18n::FacePx() > 0) {
+        vc_i18n::SelectFace(vc_i18n::FacePx());
+    } else {
+        vc_i18n::SelectFont(legacy_height);
+    }
     vc_i18n::Draw(surface, text, 0, 0);
+    if (vcrBanner) vc_i18n::SetGlyphScale(oldScale);
     if (top_tab) vc_i18n::SetFacePx(0);
     return 0;
 }
@@ -2584,8 +2614,20 @@ static unsigned Hooked_StringWidth(const char* str)
     const bool top_tab = IsTopTabLabel(translated);
     int legacy_height = g_sym.FontHeight
         ? (int)*reinterpret_cast<const int8_t*>(g_sym.FontHeight) : 12;
-    if (vc_i18n::FacePx() > 0) vc_i18n::SelectFace(vc_i18n::FacePx());
-    else vc_i18n::SelectFont(legacy_height);
+    // Mirror DrawCjkString's VCR-banner zoom so TPF_CENTER computes the same
+    // (scaled) width the painter will draw. Otherwise the enlarged banner is
+    // centred from the small-glyph width and sits visibly off-centre.
+    const int oldScaleW = vc_i18n::GlyphScale();
+    const bool vcrBannerW = (vc_i18n::FacePx() <= 0 && legacy_height >= 20
+                             && IsVcrBannerText(translated));
+    if (vcrBannerW) {
+        vc_i18n::SelectFace(16);
+        vc_i18n::SetGlyphScale(2);
+    } else if (vc_i18n::FacePx() > 0) {
+        vc_i18n::SelectFace(vc_i18n::FacePx());
+    } else {
+        vc_i18n::SelectFont(legacy_height);
+    }
     bool mixed = false;
     {
         bool ascii = false, cjkByte = false;
@@ -2633,6 +2675,7 @@ static unsigned Hooked_StringWidth(const char* str)
                 str, translated, width, legacy_height, vc_i18n::FacePx(), (int)top_tab, (int)mixed,
                 (unsigned long long)(reinterpret_cast<uint64_t>(_ReturnAddress()) - g_moduleBase));
     }
+    if (vcrBannerW) vc_i18n::SetGlyphScale(oldScaleW);
     if (top_tab) vc_i18n::SetFacePx(0);
     return width;
 }

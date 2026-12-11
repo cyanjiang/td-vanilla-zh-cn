@@ -131,6 +131,15 @@ unsigned Advance(char32_t codepoint);
 // extent actually painted. Used to keep the wrapped-text height correct.
 int CellHeight();
 
+// Integer glyph zoom -------------------------------------------------------
+// Draws every .ckf glyph as scale x scale square pixels (nearest neighbour),
+// and makes Measure()/Advance()/LineHeight() report the scaled extents so
+// centring and layout stay correct. Used for the VCR "MISSION ACCOMPLISHED"
+// banner whose Latin font is far taller than any .ckf face; integer scaling
+// keeps the 1-bit strokes crisp. 1 = normal, 2 = double size, 0 = reset.
+void SetGlyphScale(int scale);
+int GlyphScale();
+
 // Raw glyph raster ----------------------------------------------------------
 // Rasterise a single codepoint from the font closest to `max_height` pixels
 // into a 1-bit mask (one byte per pixel, 0 = transparent, 255 = ink). Used by
