@@ -108,6 +108,14 @@ int g_ink = -1;
 */
 int g_face_px = 0;
 
+/*
+**	Integer glyph zoom for the VCR "MISSION ACCOMPLISHED" banner. The Latin
+**	VCR font is ~32px tall but the largest .ckf face is ~20px, so the banner
+**	was rendered far smaller than the original English. 1 = normal, N = each
+**	1-bit stroke pixel becomes an NxN block (nearest neighbour, stays crisp).
+*/
+int g_glyph_scale = 1;
+
 bool IsAscii(const char* s)
 {
     if (!s) {
@@ -665,6 +673,16 @@ bool TryInitFrom(const std::string& dir, std::string& used_dir)
 
 } // namespace
 
+void SetGlyphScale(int scale)
+{
+    g_glyph_scale = (scale >= 1 && scale <= 4) ? scale : 1;
+}
+
+int GlyphScale()
+{
+    return g_glyph_scale;
+}
+
 bool Init(const std::string& font_path, const std::string& table_path)
 {
     g_active = false;
@@ -837,7 +855,7 @@ unsigned Measure(const char* utf8)
             largest = std::max(largest, width);
             width = 0;
         } else {
-            width += static_cast<unsigned>(CurFont().Advance(static_cast<uint32_t>(cp)));
+            width += static_cast<unsigned>(CurFont().Advance(static_cast<uint32_t>(cp))) * g_glyph_scale;
         }
     }
     return std::max(largest, width);
@@ -850,18 +868,19 @@ int Draw(Surface& surface, const char* utf8, int x, int y)
     }
     const char* text = IsAscii(utf8) ? TranslateNs(NS_NONE, -1, utf8) : utf8;
     const std::u32string u = ToU32(text);
+    const int scale = g_glyph_scale;
     const int cell = CurFont().LineHeight();
-    const int line_height = cell > 0 ? cell : 1;
+    const int line_height = (cell > 0 ? cell : 1) * scale;
     // Vertically centre the (shorter) CJK cell inside the legacy cell so the
     // text sits in the middle of buttons and list rows instead of hugging the
-    // top border.
+    // top border. Scaled banners own their box (SetFacePx) and skip this.
     int top = y;
     // Centre the shorter CJK cell inside the legacy cell -- but only when the
     // face was derived from that legacy height. A call site that pinned the
     // face itself (SetFacePx) has already laid the box out around this exact
     // cell; adding the legacy offset on top pushes the glyph one row past the
     // bottom of a button interior that just fits, and the descenders get cut.
-    if (g_face_px <= 0 && g_legacy_height > cell) {
+    if (scale == 1 && g_face_px <= 0 && g_legacy_height > cell) {
         top += ((g_legacy_height - cell) / 2);
     }
     const int start_x = x;
@@ -897,6 +916,22 @@ int Draw(Surface& surface, const char* utf8, int x, int y)
             continue;
         }
 
+        // Paint one logical pixel as a scale x scale block (nearest neighbour).
+        // Bounds are checked per physical pixel so a scaled glyph clipped by
+        // the viewport edge never writes out of the surface.
+        const auto putBlock = [&](int lx, int ly) {
+            for (int sy = 0; sy < scale; ++sy) {
+                const int py = ly * scale + sy;
+                if (py < 0 || py >= surface.height) continue;
+                uint8_t* row = surface.pixels + py * surface.pitch;
+                for (int sx = 0; sx < scale; ++sx) {
+                    const int px = lx * scale + sx;
+                    if (px < 0 || px >= surface.width) continue;
+                    row[px] = index;
+                }
+            }
+        };
+
         const int advance = CurFont().Advance(cp);
         const Glyph* g = CurFont().Find(cp);
 
@@ -904,53 +939,29 @@ int Draw(Surface& surface, const char* utf8, int x, int y)
             // Missing glyph: draw a hollow "tofu" box so gaps are obvious.
             const int box_w = std::max(4, advance - 2);
             const int box_h = std::max(1, cell - 1);
-            if (box_w > 0 && box_h > 0) {
-                for (int t = 0; t < box_w; ++t) {
-                    const int top_px = cy;
-                    const int bottom = cy + box_h - 1;
-                    if (top_px >= 0 && top_px < surface.height && cx + t >= 0 && cx + t < surface.width) {
-                        surface.pixels[top_px * surface.pitch + cx + t] = index;
-                    }
-                    if (bottom >= 0 && bottom < surface.height && cx + t >= 0 && cx + t < surface.width) {
-                        surface.pixels[bottom * surface.pitch + cx + t] = index;
-                    }
-                }
-                for (int t = 0; t < box_h; ++t) {
-                    const int py = cy + t;
-                    if (py >= 0 && py < surface.height) {
-                        if (cx >= 0 && cx < surface.width) {
-                            surface.pixels[py * surface.pitch + cx] = index;
-                        }
-                        if (cx + box_w - 1 >= 0 && cx + box_w - 1 < surface.width) {
-                            surface.pixels[py * surface.pitch + cx + box_w - 1] = index;
-                        }
-                    }
-                }
+            for (int t = 0; t < box_w; ++t) {
+                putBlock(cx + t, cy);
+                putBlock(cx + t, cy + box_h - 1);
             }
-            cx += advance;
+            for (int t = 0; t < box_h; ++t) {
+                putBlock(cx, cy + t);
+                putBlock(cx + box_w - 1, cy + t);
+            }
+            cx += advance * scale;
             right = std::max(right, cx);
             continue;
         }
 
         for (int gy = 0; gy < g->height; ++gy) {
-            const int py = cy + g->yoffset + gy;
-            if (py < 0 || py >= surface.height) {
-                continue;
-            }
-            uint8_t* row = surface.pixels + py * surface.pitch;
             for (int gx = 0; gx < g->width; ++gx) {
                 uint8_t intensity = 0;
                 if (!CurFont().Sample(*g, gx, gy, intensity) || intensity < 96) {
                     continue;
                 }
-                const int dx = cx + g->xoffset + gx;
-                if (dx < 0 || dx >= surface.width) {
-                    continue;
-                }
-                row[dx] = index;
+                putBlock(cx + g->xoffset + gx, cy + g->yoffset + gy);
             }
         }
-        cx += advance;
+        cx += advance * scale;
         right = std::max(right, cx);
     }
     return right - start_x;
@@ -1066,17 +1077,19 @@ int FacePx()
 
 int LineHeight()
 {
-    return Active() ? static_cast<int>(CurFont().LineHeight()) : 0;
+    return Active() ? static_cast<int>(CurFont().LineHeight()) * g_glyph_scale : 0;
 }
 
 int CellHeight()
 {
-    return Active() ? static_cast<int>(CurFont().LineHeight()) : 0;
+    return Active() ? static_cast<int>(CurFont().LineHeight()) * g_glyph_scale : 0;
 }
 
 unsigned Advance(char32_t codepoint)
 {
-    return Active() ? static_cast<unsigned>(CurFont().Advance(static_cast<uint32_t>(codepoint))) : 0;
+    return Active()
+        ? static_cast<unsigned>(CurFont().Advance(static_cast<uint32_t>(codepoint))) * g_glyph_scale
+        : 0;
 }
 
 bool RasterizeGlyph(uint32_t codepoint, int max_height,
