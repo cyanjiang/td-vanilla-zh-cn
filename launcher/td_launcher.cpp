@@ -544,9 +544,15 @@ static InjectResult LaunchInjected(HWND hwnd) {
     char langDirA[MAX_PATH * 2];
     WideCharToMultiByte(CP_ACP, 0, langDirW, -1, langDirA, sizeof(langDirA), nullptr, nullptr);
     SetEnvironmentVariableA("VC_I18N_DIR", langDirA);
-    // 调试模式：Trace=1 时让 DLL 输出 FMV 全量追踪到游戏目录。
-    if (g_trace) SetEnvironmentVariableA("VC_I18N_TRACE", "1");
-    else SetEnvironmentVariableA("VC_I18N_TRACE", nullptr);
+    // 调试模式：Trace=1 同时打开 FMV 全量追踪与翻译查找链路日志
+    // （vc_fmv_trace.jsonl + vc_translate_trace.log），一次勾选即可抓全。
+    if (g_trace) {
+        SetEnvironmentVariableA("VC_I18N_TRACE", "1");
+        SetEnvironmentVariableA("VC_I18N_LOG", "DEBUG");
+    } else {
+        SetEnvironmentVariableA("VC_I18N_TRACE", nullptr);
+        SetEnvironmentVariableA("VC_I18N_LOG", nullptr);
+    }
     SetEnvironmentVariableA("VC_I18N_FMV_OUTLINE", g_fmvOutline ? "1" : "0");
 
     STARTUPINFOW si = {}; si.cb = sizeof(si);

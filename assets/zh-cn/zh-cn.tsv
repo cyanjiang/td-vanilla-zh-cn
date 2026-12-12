@@ -821,7 +821,6 @@ Dialing...	正在拨号...
 Easy	简单
 Enemy Soldier	敌方步兵
 Enemy Structure	敌方建筑
-Error - Unable to disable modem auto answer.	错误 - 无法禁用调制解调器自动应答.
 Error - Unable to set the video mode.	错误 - 无法设置显示模式.
 Error in the InitString	初始化字符串错误
 Error loading game!	加载游戏时出错!
@@ -920,7 +919,6 @@ Baud:	波特率:
 Color:	颜色:
 Connection	连接
 Credits	制作组
-DELETE	删除
 Data Compression	数据压缩
 Delete	删除
 Dial	拨号
@@ -934,12 +932,10 @@ Game Controls	游戏控制
 Game Speed:	游戏速度:
 Games	游戏
 Help	帮助
-LOAD	加载
 Load	加载
 Load Mission	加载任务
 Map	地图
 Mission	任务
-Music Volume:	音乐音量:
 Name	名称
 Network	网络
 None	无
@@ -953,7 +949,6 @@ Player	玩家
 Port:	端口:
 Repeat	重复
 Restart	重新开始
-SAVE	保存
 Save	保存
 Scroll Rate:	滚动速率:
 Select Multiplayer Game	选择多人游戏
@@ -961,7 +956,6 @@ Shuffle	随机
 Side:	阵营:
 Skirmish	遭遇战
 Sound	声音
-Sound Volume:	音量:
 Standard	标准
 Tech Level:	科技等级:
 Unit Count:	单位数量:
@@ -1000,7 +994,6 @@ $8.3 BLN	83亿美元
 %dh %dm	%d小时%d分
 %dm	%d分
 (OLD)	（旧）
-(old)	（旧）
 1,106,000	110.6万
 1,300,000	130万
 1,574,000	157.4万
@@ -1058,88 +1051,51 @@ $8.3 BLN	83亿美元
 A10	A-10 攻击机
 ABDUL'S HOUSE	阿卜杜勒家
 ABIDJAN	阿比让
-ABORT	放弃
-ABORT MISSION	放弃任务
 ABORT, RETRY, IGNORE? (HA	中止、重试、忽略？（哈
 ABUJA	阿布贾
-ACCOMPLISHED	完成
 ACT ON INSTINCT	本能行动
-ADD	添加
-ADVANCED	高级
 ADVANCED COM. CENTER	高级通讯中心
 ADVANCED GUARD TOWER	高级哨戒塔
-ADVANCED POWER PLANT	先进发电厂
 AGENT DELPHI	特工德尔斐
 AI PLAYERS OFF	电脑玩家：关
 AI PLAYERS ON	电脑玩家：开
-AI PLAYERS:	电脑玩家:
-AI Players Off	电脑玩家：关
-AI Players On	电脑玩家：开
 AIR STRIKE	空袭
-AIRCRAFT	飞行器
-AIRSTRIP	机场跑道
 AKSUM'S HUT	阿克苏姆小屋
 AL-ALAMYN	阿拉曼
 AL-KHARIJAH	哈里杰
 AL-UBAYYID	欧拜伊德
 ALBANIA	阿尔巴尼亚
 ALI'S HOUSE	阿里家
-ALLOW RUNNING FROM	允许在迫近威胁时撤离
-ALLOW SEPARATE HELIPAD	允许独立直升机坪
-ALLOW TARGETING OF TREES.	允许攻击树木。
 ALLOW UNDEPLOY OF	允许收起
 ANALYZING	正在分析
 ANGOLA	安哥拉
 ANSWER MODEM	应答
-ANSWERING CANCELED	应答已取消
-ANSWERING...	正在应答...
 APC	装甲运兵车
 ARAD	阿拉德
-ARTILLERY	榴弹炮
 ATHENS	雅典
 ATTACK HELICOPTER	攻击直升机
 AUSTRIA	奥地利
-Abdul's House	阿卜杜勒家
-Abort, Retry, Ignore? (Ha	中止、重试、忽略？（哈
 Accomplished	完成
-Act On Instinct	本能行动
 Advanced	高级
-Advanced Com. Center	高级通讯中心
-Advanced Guard Tower	高级哨戒塔
-Agent Delphi	特工德尔斐
-Air Strike	空袭
 Aircraft	飞行器
 Airstrip	机场跑道
-Aksum's Hut	阿克苏姆小屋
-Ali's House	阿里家
 Allow running from	允许在迫近威胁时撤离
 Allow separate helipad	允许独立直升机坪
 Allow targeting of trees.	允许攻击树木。
 Allow undeploy of	允许收起建造厂
-Answer Modem	应答
-Attack Helicopter	攻击直升机
-BAD	坏的
 BANGASSOU	班加苏
 BANGUI	班吉
 BARBWIRE FENCE	带刺铁丝网
-BARRACKS	兵营
-BASE	基地
 BASES OFF	基地：关
 BASES ON	基地：开
-BASES:	基地
-BAUD:	波特率:
-BAZOOKA	火箭兵
 BEAT ME AND I'LL REBOOT!	打我我就重启！
 BELARUS	白俄罗斯
 BELGRADE	贝尔格莱德
 BENIN	贝宁
 BERLIN	柏林
 BERTOUA	贝尔图阿
-BILL	比尔
 BIO-RESEARCH LABORATORY	生物研究实验室
-BLACKOUT	NOD 04B: 灯火管制
 BLOSSOM TREE	花树
-BLUE	蓝色
 BOBYRUSK	博布鲁伊斯克
 BONUS MISSION 1	奖励任务 1
 BONUS MISSION 2	奖励任务 2
@@ -1150,55 +1106,33 @@ BONUS MISSIONS	奖励任务
 BOSNIA/HERZOGOVINA	波黑
 BOTSWANA	博茨瓦纳
 BRATISLAVA	布拉迪斯拉发
-BRIEFING	任务简报
-BRIGHTNESS	亮度
 BRIGHTNESS:	亮度：
 BROTHERHOOD OF NOD	NOD 兄弟会
-BRUSH	灌木
 BUCHAREST	布加勒斯特
 BUDAPEST	布达佩斯
 BUILD THIS	建造此项
-BUILDING	建造中
-BUILDINGS	建筑
 BUILDINGS DESTROYED BY	建筑摧毁方
 BUILDINGS LOST	建筑损失
 BULGARIA	保加利亚
 BYELISTOK	比亚韦斯托克
-Barbwire Fence	带刺铁丝网
 Base	基地
-Bases Off	基地：关
-Bases On	基地：开
 Bases:	基地
 Bazooka	火箭兵
-Beat me and I'll reboot!	打我我就重启！
 Bill	比尔
-Bio-Research Laboratory	生物研究实验室
 Blackout	NOD 04B: 灯火管制
-Blossom Tree	花树
-Bonus Mission 1	奖励任务 1
-Bonus Mission 2	奖励任务 2
-Bonus Mission 3	奖励任务 3
-Bonus Mission 4	奖励任务 4
-Bonus Mission 5	奖励任务 5
-Bonus Missions	奖励任务
 Briefing	任务简报
 Brightness	亮度
 Brotherhood of Nod	诺德兄弟会
 Brush	灌木
-Build This	建造此项
 Building	建造中
-Buildings Destroyed By	建筑摧毁方
 C&C 80'S MIX	命令与征服 80 年代混音
-C&C 80's Mix	命令与征服 80 年代混音
 C&C THANG	命令与征服
-C&C Thang	命令与征服
 C17	C-17 运输机
 CAIRO	开罗
 CAIUNDO	卡因多
 CALL WAITING STRING:	呼叫等待字符串：
 CAMEL TRADER	骆驼商贩
 CAMEROON	喀麦隆
-CANCEL	取消
 CANYON CHASE	峡谷追逐
 CAPE TOWN	开普敦
 CAPITAL:	首都：
@@ -1209,131 +1143,54 @@ CELERY FIELD	芹菜地
 CENTRAL AFRICAN REPUBLIC	中非
 CHAD	乍得
 CHAIN LINK FENCE	铁丝网
-CHEM-WARRIOR	化学兵
 CHOOSE YOUR SIDE	选择你的阵营
-CHURCH	教堂
-CIVILIAN	平民
-CIVILIAN BUILDING	民用建筑
-CLEAR	清除
-CLEAR THE MAP	清空地图
-CLICK TO CONTINUE	点击继续
-COLOR:	颜色:
-COME GET SOME!	有种就来！
 COMMAND & CONQUER IS UNABLE	《命令与征服》无法
-COMMANDO	突击队员
 COMMUNICATIONS CENTER	通讯中心
-COMPLETE	完成
-COMPUTER	电脑
-CONCRETE	混凝土
-CONCRETE WALL	水泥墙
-CONFIRMATION	确认
-CONNECTING...	连接...
 CONNECTING... PLEASE WAIT.	正在连接…请稍候。
-CONNECTION	连接
 CONNECTION ERROR! CHECK	连接错误！请检查
-CONNECTION ERROR! REDIALING...	连接错误! 重新拨号...
 CONNECTION ERROR! WAITING	连接错误！正在等待
-CONNECTION ERROR! WAITING FOR CALL...	连接错误! 等待来电...
 CONST. REPUBLIC	立宪共和国
-CONSTRUCTION	建造中
-CONSTRUCTION YARD	建造厂
 CONTAINMENT TEAM	封控小队
-CONTINUE	继续
-CONTRAST:	对比度：
 CORINTH	科林斯
 CORN FIELD	玉米地
-CRATER	弹坑
 CRATES OFF	补给箱：关
 CRATES ON	补给箱：开
-CRATES:	板条箱
-CREDITS	制作组
 CREEPING UPON	悄然逼近
 CUSTOM SETTINGS	自定义设置
 CZECH REPUBLIC	捷克
-Call Waiting String:	呼叫等待字符串：
-Camel Trader	骆驼商贩
-Canyon Chase	峡谷追逐
-Capture The Flag	夺旗
-Capture the Flag:	夺旗：
-Celery Field	芹菜地
-Chain Link Fence	铁丝网
 Chem-warrior	化学兵
-Choose Your Side	选择你的阵营
 Clear	清除
 Clear the map	清空地图
 Come get some!	有种就来！
-Command & Conquer is unable	《命令与征服》无法
 Commando	突击队员
-Communications Center	通讯中心
 Complete	完成
 Concrete	混凝土
 Confirmation	确认
-Connecting... Please Wait.	正在连接…请稍候。
-Connection error! Check	连接错误！请检查
-Connection error! Waiting	连接错误！正在等待
 Construction	建造中
-Containment Team	封控小队
 Contrast:	对比度：
-Corn Field	玉米地
 Crater	弹坑
-Crates Off	补给箱：关
-Crates On	补给箱：开
 Crates:	板条箱
-Creeping Upon	悄然逼近
-Custom Settings	自定义设置
-DAMON'S PUB	达蒙酒馆
 DAR-ES-SALAAM	达累斯萨拉姆
-DATA COMPRESSION	数据压缩
-DATA QUEUE OVERFLOW	数据队列溢出
-DATABASE	数据库
-DAVE	戴夫
-DECEPTION	欺敌
-DEFAULT	默认
 DEFAULT SETTINGS	默认设置
-DEFENDER HAS THE ADVANTAGE.	防守方占优。
 DELETE MISSION	删除任务
-DELETE THIS FILE?	删除此文件?
 DEMOCRACY	民主制
 DEMOCRATIC STATE	民主国家
 DEMOLISH STRUCTURE	拆除建筑
-DEMOLITION	爆破
-DEPLOY	部署
 DEPTH CHARGE	深水炸弹
-DESERT	沙漠
-DESTINATION GAME VERSION IS	目标游戏版本为
-DESTINATION GAME VERSION IS OUTDATED.	目标游戏版本已过时.
-DIAL	拨号
 DIAL MODEM	拨号
-DIALING CANCELED	拨号已取消
-DIALING...	正在拨号...
-DIE!!	死吧！！
-DIFFICULTY	难度
 DO YOU WANT TO ABORT THE	是否中止此次
 DO YOU WANT TO ABORT THE MISSION?	你想放弃当前任务吗?
-DO YOU WANT TO DELETE THIS	是否删除此项
-DO YOU WANT TO DELETE THIS FILE?	是否删除此文件？
-DO YOU WISH TO SURRENDER?	是否投降？
 DR. CHAN	陈博士
 DR. MOEBIUS	莫比乌斯博士
 DRESDEN	德累斯顿
-DRILL	操练
-DRONE	无人机
-DUPLICATE NAMES ARE NOT	名称不得重复
-DUPLICATE NAMES ARE NOT ALLOWED.	名称不得重复。
-DWIGHT	德怀特
 Damon's pub	达蒙酒馆
 Database	数据库
 Dave	戴夫
 Deception	欺敌
-Default Settings	默认设置
 Defender has the advantage.	防守方占优。
-Delete Mission	删除任务
-Demolish Structure	拆除建筑
 Demolition	爆破
 Deploy	部署
-Depth Charge	深水炸弹
 Destination game version is	目标游戏版本为
-Dial Modem	拨号
 Die!!	死吧！！
 Disable building "bib"	禁用建筑地基贴图
 Do you want to abort the	确定要放弃当前任务吗？
@@ -1342,430 +1199,233 @@ Do you want to delete %d files?	是否删除 %d 个文件？
 Do you want to delete this	是否删除此项
 Do you want to delete this file?	是否删除此文件？
 Do you wish to surrender?	是否投降？
-Dr. Chan	陈博士
-Dr. Moebius	莫比乌斯博士
 Drill	操练
 Drone	无人机
 Duplicate names are not	名称不得重复
 Duplicate names are not allowed.	名称不得重复。
 Dwight	德怀特
-EASY	简单
-EDIT	编辑
 EFFICIENCY:	效率：
 EGYPT	埃及
 EMPLOY SMARTER SELF DEFENSE	采用更智能的自卫
 ENDING CREDITS:	结局积分：
 ENEMIES TO BE FEARED	可畏之敌
-ENEMY SOLDIER	敌方步兵
-ENEMY STRUCTURE	敌方建筑
 ENEMY VEHICLE	敌方载具
-ENEMY:	敌方：
-ENGINEER	工程师
 ENHANCING IMAGE	正在增强图像
 ENHANCING IMAGE DATA	正在增强图像
-ERIK	埃里克
-ERROR - MODEM DID NOT	错误 - 调制解调器未
 ERROR - MODEM FAILED TO	错误 - 调制解调器未能
 ERROR - TOO MANY ERRORS	错误 - 错误过多
 ERROR - UNABLE TO ALLOCATE	错误 - 无法分配
-ERROR - UNABLE TO DISABLE	错误 - 无法禁用
-ERROR - UNABLE TO DISABLE MODEM AUTO ANSWER.	错误 - 无法禁用调制解调器自动应答.
 ERROR - UNABLE TO SET THE	错误 - 无法设置
-ERROR - UNABLE TO SET THE VIDEO MODE.	错误 - 无法设置显示模式.
-ERROR CORRECTION	误差修正
-ERROR IN THE INITSTRING	初始化字符串错误
-ERROR LOADING GAME!	加载游戏时出错!
-ERROR SAVING GAME!	保存游戏失败！
 ESTABLISHING TRADITIONAL	建立标准底图
 ESTONIA	爱沙尼亚
 EVICTION NOTICE	NOD 04A: 驱逐通知
-EXIT	退出
-EXIT GAME	退出游戏
 EXPENDABILITY:	可牺牲程度：
-EYDIE	艾迪
 Employ smarter self defense	采用更智能的自卫逻辑
-Enemies To Be Feared	可畏之敌
-Enemy Vehicle	敌方载具
 Enemy:	敌方：
 Erik	埃里克
-Error - Modem failed to	错误 - 调制解调器未能
 Error - Modem failed to respond to compression command.	错误 - 调制解调器未响应压缩命令。
 Error - Modem failed to respond to error correction command.	错误 - 调制解调器未响应纠错命令。
 Error - Modem failed to respond to flow control command.	错误 - 调制解调器未响应流控命令。
-Error - Too many errors	错误 - 错误过多
-Error - Unable to allocate	错误 - 无法分配
-Error - Unable to set the	错误 - 无法设置
 Error - modem did not	错误 - 调制解调器未
 Error - unable to disable	错误 - 无法禁用
 Error - unable to disable modem auto answer.	错误 - 无法禁用调制解调器自动应答.
 Error saving game!	保存游戏失败！
-Eviction Notice	NOD 04A: 驱逐通知
 Eydie	艾迪
-FAILED	失败
 FALLOW FIELD	休耕地
-FASTER	更快
 FEDERAL REPUBLIC	联邦共和国
 FIGHT, WIN, PREVAIL	战而胜之
 FLAG LOCATION	旗帜位置
-FLAME TANK	火焰坦克
-FLAMETHROWER	喷火兵
 FOR VISUAL REFERENCE	供视觉参考
 FORMAT ANOTHER? (JUST	再格式化一张？（只
 FORMIDABLE	强悍
 FRAN'S HOUSE	弗兰家
 FREE STANDING ARMY	常备军
-FRIENDLY	友方
 FROM COMPUTER:	来自电脑：
 FROM COMPUTER: IT'S JUST	来自电脑：这不过是
-FROM COMPUTER: IT'S JUST YOU AND ME NOW!	来自电脑: 现在只有你和我了!
 Failed	失败
-Fallow Field	休耕地
-Fight, Win, Prevail	战而胜之
-Flag Location	旗帜位置
 Flamethrower	喷火兵
-Format another? (Just	再格式化一张？（只
-Fran's House	弗兰家
 Friendly	友方
 From %s:%s	来自 %s：%s
-From Computer:	来自电脑：
-From Computer: It's just	来自电脑：这不过是
 GABARONE	哈博罗内
 GABON	加蓬
-GAME CONTROLS	游戏控制
-GAME IS CLOSED.	游戏已关闭.
 GAME SAVED	游戏已保存
-GAME SPEED:	游戏速度:
-GAMES	游戏
-GAMES ARE OUT OF SYNC!	游戏不同步！
 GDANSK	格但斯克
-GDI	全球防御组织
+GDI	GDI
 GDI PROGRESSION	GDI 战线推进
 GDI:	GDI：
 GEOGRAPHIC AREA:	地理面积：
-GERMANY	德国
 GHANZI	甘齐
 GLOBAL DEFENSE INITIATIVE	全球防御组织
 GOVERNMENT:	政体：
 GOVT CORRUPTABILITY:	政府腐败度：
 GREAT SHOT!	漂亮一击！
-GREECE	希腊
-GREEN	绿色
-GRENADIER	掷弹兵
 GRETCHIN'S HOUSE	格雷钦家
 GROSS DOMESTIC PRODUCT:	国内生产总值：
-GUARD	警戒的
 GUARD TOWER	哨戒塔
 GUN BOAT	炮艇
 GUN TURRET	炮塔
-GUNBOAT	炮艇
-Game Saved	游戏已保存
 Games are out of sync!	游戏不同步！
 Germany	德国
-Global Defense Initiative	全球防御组织
-Great Shot!	漂亮一击！
 Greece	希腊
 Grenadier	掷弹兵
-Gretchin's House	格雷钦家
-Guard Tower	哨戒塔
-Gun Boat	炮艇
-Gun Turret	炮塔
 Gunboat	炮艇
 HALL OF FAME	名人堂
 HAN'S AND GRETEL'S	汉斯与格蕾特之家
 HAND OF NOD	NOD之手
 HANOVER	汉诺威
-HARD	困难
 HARDWARE FLOW CONTROL	硬件流控制
-HARVESTER	采矿车
-HAYSTACK	干草堆
-HAYSTACKS	干草堆群
-HEARTBREAK	心碎
 HELICOPTER PAD	直升机坪
-HELIPAD	停机坪
-HELP	帮助
 HEWITT'S MANOR	休伊特庄园
 HEY, I'M OVER HERE!	嘿，我在这儿！
-HIGH	高
-HOLDING	待命
-HOSPITAL	医院
 HOST SERIAL GAME	建立串口游戏
-HOVERCRAFT	气垫船
-HOW ABOUT A BULLET	来颗子弹如何
-HUM-VEE	悍马车
 HUNGARY	匈牙利
-Hall of Fame	名人堂
-Han's and Gretel's	汉斯与格蕾特之家
 Hand of Nod	NOD之手
-Hardware Flow Control	硬件流控制
 Haystack	干草堆
 Haystacks	干草堆群
 Heartbreak	心碎
-Helicopter Pad	直升机坪
-Hewitt's Manor	休伊特庄园
-Hey, I'm over here!	嘿，我在这儿！
 Holding	待命
 Hospital	医院
-Host Serial Game	建立串口游戏
 Hovercraft	气垫船
 How about a bullet	来颗子弹如何
 Hum-vee	悍马车
 I AM	我在
-I Am	我在
-I GOT YOU!	抓到你了！
-I SEE YOU!	我看见你了！
 I got you!	抓到你了！
 I see you!	我看见你了！
-IGNORE	忽略
 IN THE LINE OF FIRE	火线之中
 IN TRANSITION	转型期
-INCOMING!	来袭！
-INDUSTRIAL	工业
-INFANTRY	步兵
-INHERIT PREVIOUS MAP	沿用上一张地图
 INIT STRING:	初始化字符串
 INITIALIZING MODEM...	正在初始化调制解调器…
 INSIGNIFICANT	微不足道
 INSUFFICIENT DISK SPACE TO	磁盘空间不足，无法
-INSUFFICIENT DISK SPACE TO SAVE A GAME.	磁盘空间不足，无法保存游戏。
 INSUFFICIENT FUNDS	资金不足
 INTERNET GAME	互联网游戏
-INTRO	开场
 INTRO & SNEAK PEEK	简介/先睹为快
-INVALID OPTION SWITCH.	无效的选项开关.
 INVALID PORT AND/OR IRQ	端口或中断号无效
 INVALID PORT AND/OR IRQ SETTINGS	端口或中断号设置无效
 INVALID PORT/ADDRESS. COM	端口/地址无效。COM
-INVALID PORT/ADDRESS. COM 1-4 OR ADDRESS	COM端口1-4或地址无效.
-ION CANNON	离子炮
 IRON FIST	铁拳
-IRQ ALREADY IN USE	IRQ已在使用中
 IRQ:	中断号：
 ISLAMIC REPUBLIC	伊斯兰共和国
 ISLAMIC SOCIALIST	伊斯兰社会主义
 ISOLATING OPERATIONAL	正在分离战区
 IVANO-FRANKOVSK	伊万诺-弗兰科夫斯克
 IVORY COAST	科特迪瓦
-In The Line Of Fire	火线之中
 Incoming!	来袭！
 Industrial	工业
 Inherit previous map	沿用上一张地图
-Init String:	初始化字符串
-Initializing Modem...	正在初始化调制解调器…
 Insufficient Disk Space to	磁盘空间不足，无法
-Insufficient Funds	资金不足
 Insufficient disk space to	磁盘空间不足，无法保存
 Insufficient disk space to save a game.	磁盘空间不足，无法保存游戏。
-Internet Game	互联网游戏
 Intro	开场
-Intro & Sneak Peek	简介/先睹为快
-Invalid Port and/or IRQ	端口或中断号无效
-Invalid Port and/or IRQ settings	端口或中断号设置无效
-Invalid Port/Address. COM	端口/地址无效。COM
-Iron Fist	铁拳
 JELGAVA	叶尔加瓦
-JOE	乔
-JOIN	加入
 JOIN NETWORK GAME	加入联机游戏
 JOIN SERIAL GAME	加入串口游戏
 JUST DO IT!	放手一搏！
 Joe	乔
-Join Network Game	加入联机游戏
-Join Serial Game	加入串口游戏
-Just Do It!	放手一搏！
 KAFIA-KINGI	卡菲亚金吉
 KEETMANSHOOP	基特曼斯胡普
 KHARTOUM	喀土穆
 KIEV	基辅
-KILLS:	击杀:
 KINSHASA	金沙萨
 KOULA-MOUTOU	库拉穆图
-LASER	激光塔
 LATVIA	拉脱维亚
 LAUGHABLE	不堪一击
 LEADERSHIP:	指挥：
 LIBREVILLE	利伯维尔
 LIBYA	利比亚
 LIGHT TANK	轻型坦克
-LINE BUSY.	线路繁忙.
 LJUBLJANA	卢布尔雅那
-LOAD MISSION	加载任务
 LOCAL MILITIA	地方民兵
 LOCATING COORDINATES	正在定位坐标
 LODJA	洛贾
 LOOKS LIKE TROUBLE	麻烦来了
 LOST:	损失：
-LOW	低
 LUANDA	罗安达
 LUDWIG'S HOUSE	路德维希家
 LUXOR	卢克索
-Light Tank	轻型坦克
-Looks Like Trouble	麻烦来了
-Ludwig's House	路德维希家
 MAMBO'S HUT	曼博小屋
-MAMMOTH TANK	猛犸坦克
 MAO	马奥
-MAP	地图
-MAP ERROR!	地图错误!
 MAPUTO	马普托
-MARCH	三月
 MARCH TO DOOM	走向末日
-MARIA	玛丽亚
 MAURITANIA	毛里塔尼亚
 MECHANICAL MAN	机械人
 MED. TANK	中型坦克
-MEDIUM	中
 MENELIK'S HOUSE	孟尼利克家
-MESSAGE:	消息:
 MILITARY	军政府
 MILITARY POWER:	军事力量：
 MILITARY RESISTANCE:	抵抗能力：
 MILITARY STRENGTH:	军事实力：
-MINIGUNNER	机枪兵
 MINSK	明斯克
-MISSION	任务
-MISSION ACCOMPLISHED	任务完成
 MISSION DESCRIPTION	任务说明
-MISSION IS	任务正在
 MISSION IS LOADING. PLEASE	任务载入中，请稍候
-MISSION IS LOADING. PLEASE WAIT...	正在加载任务.请稍等...
 MISSION IS RESTARTING. PLEASE WAIT...	任务正在重启，请稍候…
 MISSION OBJECTIVE	任务目标
-MOBILE CONSTRUCTION VEHICLE	移动工程车
 MOBILE CONSTRUCTION YARD	机动建造厂
 MOBILE HQ	移动指挥部
 MODEM INITIALIZATION	调制解调器初始化
 MODEM/SERIAL	调制解调器 / 串口
-MODERATE PRODUCTION SPEED.	限制生产速度。
 MOZAMBIQUE	莫桑比克
 MUBASA'S HUT	穆巴萨小屋
-MULTIPLAYER GAME	多人游戏
 MUSIC FACTORY	音乐工厂
 MUSIC VOLUME	音乐音量:
-MUSIC VOLUME:	音乐音量:
 MY AI IS BETTER THAN YOUR	我的 AI 比你的强
 MZUZU	姆祖祖
-Mambo's Hut	曼博小屋
-March To Doom	走向末日
 Maria	玛丽亚
-Mechanical Man	机械人
-Med. Tank	中型坦克
-Menelik's House	孟尼利克家
 Minigunner	机枪兵
-Mission Description	任务说明
-Mission Objective	任务目标
 Mission is	任务正在
-Mission is loading. Please	任务载入中，请稍候
-Mission is restarting. Please wait...	任务正在重启，请稍候…
-Mobile Construction Yard	机动建造厂
-Mobile HQ	移动指挥部
-Modem Initialization	调制解调器初始化
-Modem/Serial	调制解调器 / 串口
 Moderate production speed.	限制生产速度。
-Mubasa's Hut	穆巴萨小屋
-Music Factory	音乐工厂
-Music Volume	音乐音量:
 Music volume:	音乐音量:
-My AI is better than your	我的 AI 比你的强
 N'DJAMENA	恩贾梅纳
-NAME	名称
-NAME:	名称:
 NAMIBIA	纳米比亚
 NATIONAL GUARD	国民卫队
 NATIONAL POWER	国家级力量
 NEGLIGIBLE	可忽略
 NET WORTH:	净资产：
-NETWORK	网络
 NETWORK GAME SETUP	联机游戏设置
 NEUTRAL:	中立：
-NEW	新建
 NEW MISSIONS	新任务
 NIGERIA	尼日利亚
-NIKOOMBA	尼昆巴
 NIS	尼什
-NO	否
-NO CARRIER.	无载波.
 NO DIAL TONE. ENSURE YOUR	无拨号音，请检查
-NO FILES AVAILABLE	没有可用文件
 NO MERCY	毫不留情
-NO SAVED GAMES AVAILABLE.	没有可用存档。
-NO SOUND CARD DETECTED	没有检测到声卡
 NOD	NOD
 NOD BUGGY	NOD 越野车
 NOD PROGRESSION	NOD 战线推进
 NOD:	NOD：
-NONE	无
-NORMAL	正常
 NOT A NULL MODEM CABLE	不是零调制解调器线缆
-NOTHING TO JOIN!	没什么可加入!
 NOUAKCHOTT	努瓦克肖特
 NUCLEAR STRIKE	核打击
-NULL MODEM	零调制解调器
-NUMBER INVALID.	号码无效.
 NUMBER:	数量:
-Network Game Setup	联机游戏设置
-New Missions	新任务
 Nikoomba	尼昆巴
-No Mercy	毫不留情
-No dial tone. Ensure your	无拨号音，请检查
 No files available	没有可用文件
 No saved games available.	没有可用存档。
 Nod Buggy	诺德越野车
 Not a Null Modem Cable	未连接零调制解调器线缆！
-Nuclear Strike	核打击
 OBELISK GUARD TOWER	方尖塔
-OBSOLETE SAVED GAME.	存档版本过旧。
 OF NEXT MISSION	下一任务
-OFF	关
 OIL PUMP	抽油机
 OIL TANKER	油罐车
-ON	开
 ON THE PROWL	潜伏狩猎
-ONLY ONE PLAYER?	只有一个玩家?
-OOPS!	哦欧!
-OPPONENT	对手:
-OPPONENT:	对手:
-OPTIONS	选项
-OPTIONS MENU	选项菜单
-ORANGE	橙色
-ORCA	奥卡战机
 ORDER INFO	订购信息
 OSTRAVA	俄斯特拉发
-OTHER PLAYER HAS LEFT THE	其他玩家已离开
-OTHER PLAYER HAS LEFT THE GAME.	其他玩家已离开游戏。
-OTHER SYSTEM NOT	对方系统未
-OTHER SYSTEM NOT RESPONDING!	其他系统没有响应!
 OUM HADJER	乌姆哈杰尔
-Obelisk Guard Tower	方尖塔
 Obsolete saved game.	存档版本过旧。
-Oil Pump	抽油机
-Oil Tanker	油罐车
-On The Prowl	潜伏狩猎
 Opponent	对手:
 Orca	奥卡战机
-Order Info	订购信息
 Other player has left the	其他玩家已离开
 Other player has left the game.	其他玩家已离开游戏。
 Other system not	对方系统未
 PABLO'S WICKED PUB	巴勃罗酒馆
-PACKET RECEIVED TOO LATE!	收到数据包太晚了!
-PAGE	页
 PARL. DEMOCRACY	议会民主制
 PARL. REPUBLIC	议会共和制
 PARNU	派尔努
-PATCH	地表补丁
-PHIL	菲尔
-PHONE LIST	电话列表
 PHONE LISTING	电话簿
-PLAY	播放
-PLAYER	玩家
-PLAYERS	玩家
 PLEASE INSERT A COMMAND &	请插入《命令与征服》
 PLEASE INSERT THE COVERT	请插入《隐秘行动》
 PLEASE SELECT 'SETTINGS' TO	请选择「设置」以
 POINT OF CONFLICT:	冲突地点：
 POLAND	波兰
 POPULATION:	人口：
-PORT:	端口:
 PORTO-NOVO	波多诺伏
 POTATO FIELD	马铃薯地
 POWER OUTPUT	电力输出
@@ -1773,312 +1433,149 @@ POWER OUTPUT (LOW)	电力输出（低）
 POWER PLANT	发电厂
 PRAGUE	布拉格
 PREPARE FOR BATTLE	准备战斗
-PREPARE TO DIE!	准备受死吧！
 PRES. PARL. REPUBLIC	总统议会共和制
 PRESS ESC TO CANCEL.	按 ESC 取消。
 PRESTOR JOHN'S HOUSE	祭司王约翰家
-PRIMARY	主要
-PRISON	监狱
 PULSE DIALING	脉冲拨号
-Pablo's Wicked Pub	巴勃罗酒馆
 Patch	地表补丁
 Phil	菲尔
-Phone Listing	电话簿
 Please insert CD %d (%s)	请插入第 %d 张光盘（%s）
-Please insert a Command &	请插入《命令与征服》
-Please insert the Covert	请插入《隐秘行动》
-Please select 'Settings' to	请选择「设置」以
 Please wait %02d seconds.	请等待 %02d 秒。
-Potato Field	马铃薯地
-Power Output	电力输出
-Power Output (low)	电力输出（低）
-Power Plant	发电厂
-Prepare For Battle	准备战斗
 Prepare to die!	准备受死吧！
-Press ESC to cancel.	按 ESC 取消。
-Prestor John's House	祭司王约翰家
 Prison	监狱
-Pulse Dialing	脉冲拨号
-RADAR	雷达
-RADIO	电台
 RAIN IN THE NIGHT	夜雨
 REACHING OUT	伸出援手
 READING IMAGE DATA	正在读取图像
-READY	就绪
 REASONABLE	尚可
-RECON	侦察
 RECON BIKE	侦察摩托
-RED	红色
-REGISTER	注册
-REJECT	拒绝
-REPAIR	维修
 REPAIR BAY	维修坪
 REPAIR STRUCTURE	维修建筑
-REPAIRING	维修中
-REPEAT	重复
 REPUBLIC	共和制
-REQUEST DENIED.	请求被拒绝.
-RESEARCH FACILITY	研究设施
 RESET VALUES	重置数值
 RESIGN GAME	认输
 RESPECTABLE	可观
-RESTART	重新开始
-RESTATE	重述任务
-RESUME	继续
 RESUME GAME	继续游戏
-RESUME MISSION	恢复任务
-RETURN TO GAME	返回游戏
 RICKTOR'S HOUSE	里克托家
 RIDE OF THE VALKYRIES	女武神的骑行
 RIGA	里加
 RIKITIKITEMBO'S HUT	里基提基坦博小屋
-RIVER	河流
-ROAD	道路
 ROAD BIB	道路边缘
 ROARKE'S HUT	罗克小屋
-ROCK	岩石
 ROCKET LAUNCHER	火箭发射车
 ROMANIA	罗马尼亚
 RUN SETUP PROGRAM FIRST.	请先运行 SETUP 程序。
 Radio	电台
-Rain In The Night	夜雨
-Reaching Out	伸出援手
 Recon	侦察
-Recon Bike	侦察摩托
 Reconnecting to %s	正在重新连接 %s
 Reconnecting to %s.	正在重新连接 %s。
 Register	注册
 Repair	维修
-Repair Bay	维修坪
-Repair Structure	维修建筑
 Repairing	维修中
-Reset Values	重置数值
-Resign Game	认输
 Restate	重述任务
 Resume	继续
-Resume Game	继续游戏
 Return to game	返回游戏
-Ricktor's House	里克托家
-Ride of the Valkyries	女武神的骑行
-Rikitikitembo's Hut	里基提基坦博小屋
 River	河流
 Road	道路
-Road Bib	道路边缘
-Roarke's Hut	罗克小屋
 Rock	岩石
-Rocket Launcher	火箭发射车
-Run SETUP program first.	请先运行 SETUP 程序。
 S.S.M. LAUNCHER	地对地导弹发射器
-S.S.M. Launcher	地对地导弹发射器
 SALA'S HOUSE	萨拉家
 SALZBURG	萨尔茨堡
-SAM	萨姆飞弹
 SAM SITE	萨姆导弹阵地
-SAM Site	萨姆导弹阵地
 SANDBAG WALL	沙袋墙
 SARAJEVO	萨拉热窝
-SAVE GAME OPTIONS ARE NOT	存档选项不可用
 SAVE MISSION	保存任务
-SCATTER	分散
 SCENARIO OPTIONS	任务选项
-SCENARIO:	场景:
-SCENARIOS	任务场景
-SCENARIOS DON'T MATCH.	场景不匹配
-SCENES	场景
 SCORCH MARK	焦痕
-SCROLL RATE:	滚动速率:
-SELECT	选择
-SELECT A TARGET	选择目标
-SELECT MULTIPLAYER GAME	选择多人游戏
 SELECT SERIAL GAME	选择串口游戏
 SELECT TERRITORY	选择领土
 SELECT TRANSMISSION	选择通讯
-SELL	出售
 SELL STRUCTURE	出售建筑
-SELLING	出售中
 SEND MESSAGE	发送消息
-SERVICE DEPOT	维修坪
-SETTINGS	设置
-SHELLY	雪莉
 SHKODER	斯库台
-SHOW TRUE OBJECT NAMES.	显示真实物件名称。
-SHUFFLE	随机
-SIDE:	阵营:
-SIDEBAR	侧边栏
-SKIRMISH	遭遇战
-SLOPE	斜坡
 SLOVAKIA	斯洛伐克
 SLOVENIA	斯洛文尼亚
-SLOWER	更慢
 SOFIA	索非亚
-SOUND	声音
 SOUND CONTROLS	音效设置
 SOUND VOLUME	音量:
-SOUND VOLUME:	音量:
 SOUTH AFRICA	南非
 SPECIAL OPTIONS	特殊选项
-SPEED	速度
-SQUISH MARK	压痕
-STANDARD	标准
 START NEW GAME	开始新游戏
 STARTING CREDITS	初始资金
 STARTING CREDITS:	初始资金：
 STATE MILITIA	国家民兵
-STEALTH TANK	隐形坦克
 STEEL CRATE	钢制箱
-STEGASAURUS	剑龙
-STOP	停止
-STRUCTURES	建筑
 SUDAN	苏丹
-Sala's House	萨拉家
-Sandbag Wall	沙袋墙
-Save Mission	保存任务
 Save game options are not	存档选项不可用
 Save game options are not allowed during a multiplayer session.	联机对战中不能使用存档功能。
-Scenario Options	任务选项
 Scenarios	任务场景
 Scenes	场景
-Scorch Mark	焦痕
 Score: %d	得分：%d
 Select	选择
-Select Serial Game	选择串口游戏
 Select a target	选择目标
 Sell	出售
-Sell Structure	出售建筑
 Selling	出售中
-Send Message	发送消息
 Shelly	雪莉
 Show true object names.	显示真实物件名称。
 Slope	斜坡
-Sound Controls	音效设置
-Sound Volume	音量:
 Sound volume:	音量:
-Special Options	特殊选项
 Speed	速度
 Squish mark	压痕
-Start New Game	开始新游戏
-Starting Credits	初始资金
-Starting Credits:	初始资金：
-Steel Crate	钢制箱
 Stegasaurus	剑龙
 TAKE 'EM OUT	干掉他们
 TALLINN	塔林
 TANZANIA	坦桑尼亚
-TARGETING FLASH VISIBLE TO	瞄准闪光对所有人可见
-TEAM	队伍
 TEAM MEMBERS	队伍成员
-TECH LEVEL:	科技等级:
-TECHNICIAN	技术员
 TECHNOLOGY CENTER	科技中心
-TEMPERATE	温和的
-TEMPLE OF NOD	NOD 神殿
-THANK YOU FOR PLAYING	感谢游玩
 THE BARN	谷仓
 THE STUDIO	工作室
-TIBERIUM	泰伯利亚矿
-TIBERIUM GROWS QUICKLY.	泰伯利亚矿快速生长。
 TIBERIUM HARVESTED BY	泰伯利亚矿采集方
 TIBERIUM OFF	泰伯利亚矿：关
 TIBERIUM ON	泰伯利亚矿：开
-TIBERIUM REFINERY	泰矿精炼厂
-TIBERIUM SILO	泰矿储存仓
-TIBERIUM WILL GROW.	泰伯利亚矿会生长。
-TIBERIUM WILL SPREAD.	泰伯利亚矿会扩散。
-TIBERIUM:	泰伯利亚
 TIDJIKDJA	提吉克贾
 TILE OBJECT	地块物件
-TIME	时间
 TIME:	时间：
-TINT:	色调：
 TIRANA	地拉那
 TMASSAH	特马萨
-TO ALL:	致所有人:
 TO ATTACK	发起进攻
 TO PLAY COMMAND & CONQUER	要玩《命令与征服》
 TONE DIALING	音频拨号
 TOP SCORES	最高分
 TOTAL SCORE:	总得分：
-TOYMAKER'S	玩具匠小屋
 TRADER TED'S	商人泰德家
 TRANSPORT HELICOPTER	运输直升机
-TREE	树
-TRICERATOPS	三角龙
 TRIESTE	的里雅斯特
 TRIPOLI	的黎波里
 TYRANNOSAURUS REX	霸王龙
-Take 'em Out	干掉他们
 Targeting flash visible to	瞄准闪光对所有人可见
-Team Members	队伍成员
-Technology Center	科技中心
-Temple of Nod	NOD 神殿
 Thank you for playing	感谢游玩
-The Barn	谷仓
-The Studio	工作室
-Tiberium Harvested By	泰伯利亚矿采集方
-Tiberium Off	泰伯利亚矿：关
-Tiberium On	泰伯利亚矿：开
 Tiberium grows quickly.	泰伯利亚矿快速生长。
 Tiberium will grow.	泰伯利亚矿会生长。
 Tiberium will spread.	泰伯利亚矿会扩散。
 Tiberium:	泰伯利亚
-Tile Object	地块物件
 Time	时间
 Time:	时间:
 Tint:	色调：
-To play Command & Conquer	要玩《命令与征服》
-Tone Dialing	音频拨号
 Toymaker's	玩具匠小屋
-Trader Ted's	商人泰德家
-Transport Helicopter	运输直升机
 Triceratops	三角龙
-Tyrannosaurus Rex	霸王龙
-UKRAINE	乌克兰
 UNABLE TO FIND MODEM. CHECK	找不到调制解调器，请检查
-UNABLE TO FIND MODEM. CHECK POWER AND CABLES.	找不到调制解调器. 检查电源和电缆.
-UNABLE TO INITIALIZE	无法初始化
-UNABLE TO INITIALIZE NETWORK!	无法初始化网络！
-UNABLE TO READ SCENARIO!	无法加载场景!
-UNIT COUNT:	单位数量:
-UNITS	单位
 UNITS DESTROYED BY	单位摧毁方
-UNKNOWN	未知的
-UNREVEALED TERRAIN	未探索之地形
 UNTAMED LAND	蛮荒之地
-UPGRADE	升级
 UPGRADE STRUCTURE	升级建筑
-USE THREE POINT TURN LOGIC.	使用三点转向逻辑。
 USER SIGNED OFF!	用户已签名:
 Ukraine	乌克兰
-Unable to find modem. Check	找不到调制解调器，请检查
 Unable to initialize	无法初始化
 Unable to initialize network!	无法初始化网络！
 Unable to play; scenario	无法进行游戏：未找到任务场景。
-Units Destroyed By	单位摧毁方
-Untamed Land	蛮荒之地
 Upgrade	升级
-Upgrade Structure	升级建筑
 Use three point turn logic.	使用三点转向逻辑。
-VELOCIRAPTOR	迅猛龙
-VIDEO	视频
 VIENNA	维也纳
 VILLAGE WELL	村中水井
-VISCEROID	器官兽
 VISUAL CONTROLS	画面设置
 VOICE RHYTHM	语音节拍
-VOLUME	音量
 Velociraptor	迅猛龙
-Village Well	村中水井
 Visceroid	器官兽
-Visual Controls	画面设置
-Voice Rhythm	语音节拍
 Volume	音量
-WAITING FOR CALL...	等待电话...
-WAITING FOR CONNECTIONS...	正在等待连接...
-WAITING FOR OPPONENT	等待对手
-WAITING TO CONNECT...	正在等待连接...
-WARFARE	战争
 WARSAW	华沙
-WATER	水体:
 WCHAT NOT INSTALLED. PLEASE	未安装 Wchat，请
 WEAPONS FACTORY	兵工厂
 WHEAT FIELD	麦田
@@ -2086,40 +1583,15 @@ WINDHOEK	温得和克
 WITCH DOCTOR'S HUT	巫医小屋
 WOOD CRATE	木箱
 WOOD FENCE	木栅栏
-WOULD YOU LIKE TO REPLAY	是否重播
-WOULD YOU LIKE TO REPLAY THIS MISSION?	您想重玩此任务吗?
 Waiting for connections...	正在等待连接...
 Warfare	战争
 Water	水体:
-Wchat not installed. Please	未安装 Wchat，请
 Wchat not installed. Please install it from either CD.	未安装 Wchat，请从光盘安装。
-Weapons Factory	兵工厂
-Wheat Field	麦田
-Witch Doctor's Hut	巫医小屋
-Wood Crate	木箱
-Wood Fence	木栅栏
 Would you like to replay	是否重播
 XAI-XAI	赛赛
 YAMOUSSOUKRO	亚穆苏克罗
 YAOUNDE	雅温得
-YELLOW	黄色
-YES	是
-YOU CAN'T REJECT YOURSELF!	你不能拒绝自己!
-YOU HAVE ATTAINED THE RANK	你已获得军衔
-YOU HUMANS ARE NEVER A	你们人类从来不是
-YOU MUST ENTER A	你必须输入
-YOU MUST ENTER A DESCRIPTION!	您必须输入描述!
-YOU MUST ENTER A NAME!	你必须输入一个名称!
-YOU MUST SELECT A PLAYER TO	你必须选择一名玩家
-YOU MUST SELECT A PLAYER TO REJECT.	您必须选择要拒绝的玩家.
-YOU'RE ARTIFICIAL	你是人造的
-YOU:	我方：
-YOUR GAME NAME MUST BE	游戏名称必须
-YOUR GAME NAME MUST BE UNIQUE.	您的游戏名称必须是唯一的.
-YOUR GAME VERSION IS	你的游戏版本为
-YOUR GAME VERSION IS OUTDATED.	您的游戏版本已经过时.
 YOUR NAME MUST BE UNIQUE.	你的名字必须是唯一的.
-YOUR NAME:	你的名字:
 YUGOSLAVIA	南斯拉夫
 You have attained the rank	你已获得军衔
 You humans are never a	你们人类从来不是
@@ -2205,15 +1677,13 @@ A small village friendly to our cause has been increasingly harassed by GDI, and
 Our brothers within GDI tell us of A-10 strike jets scheduled to be deployed here soon.  Our suppliers have delivered new Surface to Air Missiles to aid you. Use the SAMs to defend your base, then seek out their base and destroy it.	我们在 GDI 内部的朋友告知，A-10 攻击机即将部署到这里。我们的供应商已送来新型地对空导弹协助你。用 SAM 保卫你的基地，然后找到敌人的基地并摧毁它。
 GDI has imported a Nuclear Detonator in an attempt to sway a few local political leaders.  Penetrate the base and steal the detonator.  A chopper will be sent to meet you at a designated landing zone. Look for the landing flare once you have stolen the device.	GDI 进口了一枚核引爆器，企图拉拢几位当地的政治领袖。潜入基地并偷走引爆器。我们会派一架直升机到指定着陆区接应你。得手后注意寻找着陆信号弹。
 The Brotherhood has located a huge field of Tiberium in the area.  The nearby village has laid claim to the field. Eliminate the villagers, as to prevent any infection of our own workers. GDI forces are reported to be minimal, so elimination of them is of secondary importance.	兄弟会在这一地区发现了一大片泰伯利亚矿田。附近的村庄声称对矿田拥有所有权。消灭村民，以免我们的工人受到感染。据报 GDI 部队兵力薄弱，消灭他们是次要任务。
-The Brotherhood has located a huge field of Tiberium in the area.  The nearby village has laid claim to the field. Eliminate the villagers, as to prevent any infection of our own workers. GDI forces are reported to be minimal, so elimination of them is of secondary importance.	兄弟会在这一地区发现了一大片泰伯利亚矿田。附近的村庄声称对矿田拥有所有权。消灭村民，以免我们的工人受到感染。据报 GDI 部队兵力薄弱，消灭他们是次要任务。
 GDI has left themselves open to the deadliest weapon of all, information. Our spies tell us the GDI base in your area contains an advanced attack helicopter, the Orca.  Steal this weapon, then fly to the nearby village and destroy it. The attack will be blamed on GDI.	GDI 把最致命的武器——情报——暴露给了我们。我们的间谍告知，你所在区域的 GDI 基地里有一架先进的攻击直升机奥卡。偷走这件武器，然后飞到附近的村庄将其摧毁。这次袭击会被算在 GDI 头上。
 Since we are low on troops, you will have to make use of all available resources.  Locate the abandoned GDI base in the area and restore it to operational status.  Once that is done, use GDI's own weapons against them. Be sure that no GDI forces remain alive.	由于兵力不足，你必须利用一切可用资源。找到这一地区废弃的 GDI 基地，使其恢复运转。完成后，用 GDI 自己的武器对付他们。务必确保不留一个 GDI 活口。
 GDI is attempting to retake Egypt.  Use every available resource in your efforts to stop them.  The populace has once again swayed in support of GDI forces, so show no mercy in dealing with the villagers.	GDI 正试图夺回埃及。动用一切可用资源阻止他们。民众又一次倒向 GDI，所以对村民决不能手软。
 GDI is developing an orbital weapon. Our spies have told us of a large lake near the location of the R&D center. Find the base, and use the sniper to eliminate their scientist.	GDI 正在研发一种轨道武器。我们的间谍得知，研发中心附近有一座大湖。找到基地，用狙击手干掉他们的科学家。
-GDI is developing a new, heavily armored tank. Our spies have located the  GDI R&D base. Use your small strike force to locate and penetrate the center.  Be sure to destroy the tanks in the base and the factory.	GDI 正在研发一种新式……
+GDI is developing a new, heavily armored tank. Our spies have located the  GDI R&D base. Use your small strike force to locate and penetrate the center.  Be sure to destroy the tanks in the base and the factory.	GDI 正在研发一种新式重型装甲坦克。我们的间谍已探明 GDI 研发基地的位置。用你的小股突击部队找到并潜入该中心。务必摧毁基地里的坦克和工厂。
 Previous mission objective not complete. Airfield was to be targeted. New objective:  Build up a base and Destroy remaining Nod structures and units. Reinforcements will be provided.	上一任务目标未完成，机场本应被摧毁。新目标：建立基地，摧毁剩余的 Nod 建筑与部队。将提供援军。
 Take out Nod turrets along shore so Gunboats can move in safely on the Nod base. The Nod base must be destroyed. If gunboats can get in, they should be able to destroy the base with no difficulty. Keep an eye out for the new weapon Nod is rumored to be working on.	摧毁沿岸的 Nod 炮塔，让炮艇能安全接近 Nod 基地。Nod 基地必须被摧毁。只要炮艇能进去，摧毁基地应该不成问题。留意 Nod 传闻中正在研制的新武器。
-U.N. funding has been re-established. You now have access to a new aircraft, the Orca. This unit is to be used to scout out the immediate area. Destroy all Nod presence in this region.	联合国经费已恢复。你现在可以使用新型战机奥卡。该单位用于侦察附近区域。消灭该地区所有 Nod 势力。
 U.N. funding has been re-established. You now have access to a new aircraft, the Orca. This unit is to be used to scout out the immediate area. Destroy all Nod presence in this region.	联合国经费已恢复。你现在可以使用新型战机奥卡。该单位用于侦察附近区域。消灭该地区所有 Nod 势力。
 Intelligence operative, code-name Delphi, has info on Kane and a new bio-research laboratory.  After landing on the beach here in Corinth move north to make contact with him. Nod will attempt to stop you. You must reach Delphi!	代号德尔斐的情报员掌握着凯恩和一座新生物研究实验室的情报。在科林斯海滩登陆后向北前进，与他接头。Nod 会试图阻拦你。你必须找到德尔斐！
 We have learned the path of evacuating Nod forces. They are moving through this valley. Cut them off so that they can't rejoin the main force. Attack and destroy all the vehicles in the Nod convoy.	我们已查明 Nod 部队的撤离路线，他们正穿过这道山谷。截断他们，不让他们与主力会合。攻击并摧毁 Nod 车队的所有车辆。
@@ -2228,21 +1698,16 @@ Defend your position, deploy the MCV, then build a sizable force to search out a
 
 Build up forces to destroy Nod base. Once all Nod SAM sites are neutralized then air support will be provided to combat obstacles such as turrets. Destroy all units and structures to complete the mission objective.	建立部队摧毁 Nod 基地。先摧毁所有 Nod 防空导弹阵地，之后会提供空中支援，用来对付炮塔等障碍。摧毁所有单位与建筑以完成任务目标。
 
-Build up forces to destroy Nod base. Once all Nod SAM sites are neutralized then air support will be provided to combat obstacles such as turrets. Destroy all units and structures to complete the mission objective.	建立部队摧毁 Nod 基地。先摧毁所有 Nod 防空导弹阵地，之后会提供空中支援，用来对付炮塔等障碍。摧毁所有单位与建筑以完成任务目标。
 
 Nod has captured classified GDI property. You must find and retrieve the stolen equipment. It is being transported in a shipping crate. Use the new APC to strategically transport infantry through Nod forces.	Nod 窃取了 GDI 的机密财产。你必须找到并夺回被盗装备，它正被装在一只货箱里运输。利用新型 APC 巧妙地把步兵送过 Nod 防线。
 
-Nod has captured classified GDI property. You must find and retrieve the stolen equipment. It is being transported in a shipping crate. Use the new APC to strategically transport infantry through Nod forces.	Nod 窃取了 GDI 的机密财产。你必须找到并夺回被盗装备，它正被装在一只货箱里运输。利用新型 APC 巧妙地把步兵送过 Nod 防线。
 
 Nod is moving to capture and hold a civilian town. Your mission is to reach the town first and hold off invading Nod units until GDI reinforcements can arrive. All invading Nod units must be destroyed.	Nod 正在夺取并控制一座平民城镇。你的任务是抢先抵达该镇，抵挡入侵的 Nod 部队，直到 GDI 援军抵达。所有入侵的 Nod 部队都必须被消灭。
 
 A GDI field base is under attack. They have fended off one attack but will not survive another. Move to the base, repair the structures and then launch a strike force to destroy the Nod base in the area. Destroy all Nod units and structures.	一座 GDI 野战基地正遭受攻击。他们已击退一次进攻，但撑不过下一次。前往该基地修复建筑，然后派出突击部队摧毁该地区的 Nod 基地。消灭所有 Nod 单位与建筑。
 
-A GDI field base is under attack. They have fended off one attack but will not survive another. Move to the base, repair the structures and then launch a strike force to destroy the Nod base in the area. Destroy all Nod units and structures.	一座 GDI 野战基地正遭受攻击。他们已击退一次进攻，但撑不过下一次。前往该基地修复建筑，然后派出突击部队摧毁该地区的 Nod 基地。消灭所有 Nod 单位与建筑。
 
-A GDI field base is under attack. They have fended off one attack but will not survive another. Move to the base, repair the structures and then launch a strike force to destroy the Nod base in the area. Destroy all Nod units and structures.	一座 GDI 野战基地正遭受攻击。他们已击退一次进攻，但撑不过下一次。前往该基地修复建筑，然后派出突击部队摧毁该地区的 Nod 基地。消灭所有 Nod 单位与建筑。
 
-A GDI field base is under attack. They have fended off one attack but will not survive another. Move to the base, repair the structures and then launch a strike force to destroy the Nod base in the area. Destroy all Nod units and structures.	一座 GDI 野战基地正遭受攻击。他们已击退一次进攻，但撑不过下一次。前往该基地修复建筑，然后派出突击部队摧毁该地区的 Nod 基地。消灭所有 Nod 单位与建筑。
 
 Use a GDI Commando to infiltrate the Nod base. **** ** destroy the ******** so that the base is incapacitated. Get in, hit it, and get the **** out.	用 GDI 特种兵潜入 Nod 基地。**** ** 摧毁 ********，使基地瘫痪。进去、干掉它，然后 **** 撤出来。
 
@@ -2252,15 +1717,62 @@ Dr. Moebius is establishing a Hospital to treat the civilians in the region who 
 
 A GDI base is under siege in this region. Dr. Moebius is trapped in the base. Move in, grab Moebius, and then a transport helicopter will be sent to you. Get Moebius into the transport. Make sure that there are no SAM sites in the area or else the transports will be useless.	该地区一座 GDI 基地被围困，莫比乌斯博士被困在基地内。冲进去救出莫比乌斯，随后会有一架运输直升机来接你。把莫比乌斯送上运输机。务必确保该地区没有防空导弹阵地，否则运输机将毫无用处。
 
-A GDI base is under siege in this region. Dr. Moebius is trapped in the base. Move in, grab Moebius, and then a transport helicopter will be sent to you. Get Moebius into the transport. Make sure that there are no SAM sites in the area or else the transports will be useless.	该地区一座 GDI 基地被围困，莫比乌斯博士被困在基地内。冲进去救出莫比乌斯，随后会有一架运输直升机来接你。把莫比乌斯送上运输机。务必确保该地区没有防空导弹阵地，否则运输机将毫无用处。
 
 Delphi's info decoded and Kane has been found. He is overseeing experiments at a Bio-research facility in this area. Destroy facility while we have him cornered. Build an Advanced Communications center to access the new Ion Cannon. It will greatly assist you in your objective.	德尔斐的情报已破译，凯恩的下落已确定。他正在该地区一座生物研究设施里监督实验。趁我们把他逼入绝境，摧毁该设施。建造高级通讯中心以使用新型离子炮，它将极大地帮助你完成任务。
 
-Delphi's info decoded and Kane has been found. He is overseeing experiments at a Bio-research facility in this area. Destroy facility while we have him cornered. Build an Advanced Communications center to access the new Ion Cannon. It will greatly assist you in your objective.	德尔斐的情报已破译，凯恩的下落已确定。他正在该地区一座生物研究设施里监督实验。趁我们把他逼入绝境，摧毁该设施。建造高级通讯中心以使用新型离子炮，它将极大地帮助你完成任务。
 
 The Temple of Nod has been located. We are sure Kane is there. Destroy him, the temple, and any other remnant of Nod that exists there. Nod has been rumored to have completed its own nuclear device so it's do or die time. Let's do it!	Nod 的神殿已找到，我们确信凯恩就在那里。摧毁他、神殿以及那里残存的一切 Nod 势力。有传闻称 Nod 已完成自己的核装置，生死在此一搏。干吧！
 
-The Temple of Nod has been located. We are sure Kane is there. Destroy him, the temple, and any other remnant of Nod that exists there. Nod has been rumored to have completed its own nuclear device so it's do or die time. Let's do it!	Nod 的神殿已找到，我们确信凯恩就在那里。摧毁他、神殿以及那里残存的一切 Nod 势力。有传闻称 Nod 已完成自己的核装置，生死在此一搏。干吧！
 
-The Temple of Nod has been located. We are sure Kane is there. Destroy him, the temple, and any other remnant of Nod that exists there. Nod has been rumored to have completed its own nuclear device so it's do or die time. Let's do it!	Nod 的神殿已找到，我们确信凯恩就在那里。摧毁他、神殿以及那里残存的一切 Nod 势力。有传闻称 Nod 已完成自己的核装置，生死在此一搏。干吧！
 
+# === Added 2026-12-13: scenario names (bare form) + console exclusive briefings ===
+Red Sands	红色沙丘
+Emerald Highlands	翡翠高地
+Four Corners	四角地带
+Cactus Valley	仙人掌谷
+Monkey in the Middle	左右夹击
+King of the Mountain	山巅之王
+Surgical Incision	外科手术
+Village of the Unfortunate	不幸者之村
+A Long Way from Home	离家万里
+Northern Explosion	北方爆炸
+Diverse Region	多样地域
+Green Acres	绿色田野
+Sand Trap	流沙陷阱
+Lost Arena	失落竞技场
+River Raid	河上突袭
+Eye of the Storm	风暴之眼
+Lakefront Clash	湖畔交锋
+Desert Madness	沙漠狂潮
+Pitfall	陷阱
+Moosehead Barrens	驼鹿荒原
+Winter Waterland	冬日水乡
+One Pass Fits All	一夫当关
+Straight and Narrow	羊肠小道
+King Takes Pawn	王吃卒
+Nowhere To Hide	无处可藏
+Marooned	孤岛求生
+Tiberium Garden	泰伯利亚花园
+GDI is gathering to launch a heavy strike against us. Use the\rCommando to infiltrate the base in this area and gather some\rnuclear components located here.  The components can be found\rin a crate.  Use the other troops to attack the village to the\rwest to create a diversion for the Commando.	GDI 正集结兵力对我发动猛攻。用突击队员潜入这一地区的基地，收集此处的核部件——部件装在一个箱子里。用其余部队进攻西面的村庄，为突击队员制造调虎离山的机会。
+Nod is experimenting on civilians with Tiberium. Use the commando to\rtake out the SAM sites surrounding the dropoff area. With the SAM's\rgone you will then get an airstrike.  Take out the Obelisk and an MCV\rwill be delivered to help you to locate and destroy the biochem facility.	Nod 正在用泰伯利亚对平民做实验。用突击队员摧毁空投区周围 SAM 阵地。SAM 被清除后你会获得一次空袭支援。摧毁方尖碑后会有 MCV 送达，帮你定位并摧毁生化实验室。
+Our top Commando has been intercepted by Nod forces with information\rthat MUST be retrieved. He is being held within a well-fortified\rTechnology Center - get an engineer into it at all costs. Nod forces\rare scattered throughout the area so it's only a matter of time before\ryou are detected.	我们最优秀的突击队员携带着必须取回的情报，被 Nod 部队拦截。他被关在一座戒备森严的科技中心里——不惜一切代价派一名工程师进去。Nod 部队遍布全区，你被发现自己只是时间问题。
+GDI has a P.O.W. camp in the area, which is using a nearby village to\rsupport it. Destroy the GDI base, the civilian village - everything.\rFree the prisoners in the area if possible, avenge them if not. Our\rcommando has gained us nuclear capability - let the winds of death rage.	GDI 在这一地区设有一座战俘营，靠附近一座村庄供给。摧毁 GDI 基地、那个平民村庄——一个不留。如有可能就营救战俘，做不到就为他们报仇。我们的突击队员已让我们拥有核能力——让死亡之风肆虐吧。
+The civilians here occupy an area the \rBrotherhood needs. Destroy the whole town\rand all the civilians. Be sure none escape to\rthe GDI base in the north. 	这里的平民占据了兄弟会需要的一块地盘。摧毁整座城镇和所有平民，务必不让一人逃往北面的 GDI 基地。
+The GDI base in this area must be destroyed.\rThe Brotherhood has no resources to spare, so\ryou will have to "acquire" some.	必须摧毁这一地区的 GDI 基地。兄弟会已无资源可拨，你得自己想办法"搞"一些。
+Use the commando to take out the Nod turrets on\rthe beach to the west. This will allow GDI\rtroops to land there. Use these reinforcements\rto destroy the northern Nod base.	用突击队员摧毁西面海滩上的 Nod 炮塔，这样 GDI 部队就能在此登陆。用这些增援部队摧毁北面的 Nod 基地。
+Dr. Moebius has been trapped at his hospital\rby encroaching Tiberium. It is imperative that\rhe is evacuated quickly. Nod will stop at nothing\rto ensure that he is killed.	莫比乌斯博士被困在他的医院里，泰伯利亚正不断逼近。必须尽快把他撤离。Nod 会不择手段地确保他送命。
+Money is tight in this mission. Take over the\rNod base to the west and use its resources. Then\rdestroy the main Nod base to the south. Be\rsure all Nod forces are destroyed. 	本次任务经费紧张。夺取西面的 Nod 基地并利用其资源，然后摧毁南面的 Nod 主基地。务必歼灭所有 Nod 部队。
+You have just been laid off without a month's\rpay from Weirdis. Your former bosses have\rhired the Frankekiiii mercenaries to protect\rthem. You and eleven other former employees\rare to build a base and wipe them out!##\r##\rWe have made special modifications to your\rOrcas to aid you in your quest for justice.	你刚被 Weirdis 解雇，连一个月的工钱都没拿到。你的前老板雇了 Frankekiiii 雇佣兵来保护他们。你和另外十一名前雇员要建立基地，把他们彻底消灭！我们对你的奥卡做了特别改装，以助你完成伸张正义之旅。
+# === Added 2026-12-13: faction-prefixed scenario names (mission select) ===
+GDI: Funpark Dinosaur Campaign	GDI：游乐园恐龙战役
+GDI: N64 Special Ops - GDI 1	GDI：N64 特别行动 - GDI 1
+GDI: N64 Special Ops - GDI 2	GDI：N64 特别行动 - GDI 2
+GDI: PSX Special Ops - GDI 1	GDI：PSX 特别行动 - GDI 1
+GDI: PSX Special Ops - GDI 2	GDI：PSX 特别行动 - GDI 2
+GDI: PSX Special Ops - GDI 3	GDI：PSX 特别行动 - GDI 3
+GDI: PSX Special Ops - PATSUX	GDI：PSX 特别行动 - PATSUX
+NOD: Funpark Dinosaur Campaign	NOD：游乐园恐龙战役
+NOD: N64 Special Ops - Nod 1	NOD：N64 特别行动 - NOD 1
+NOD: N64 Special Ops - Nod 2	NOD：N64 特别行动 - NOD 2
+NOD: PSX Special Ops - Nod 1	NOD：PSX 特别行动 - NOD 1
+NOD: PSX Special Ops - Nod 2	NOD：PSX 特别行动 - NOD 2

@@ -17,6 +17,25 @@ namespace vc_i18n {
 
 namespace {
 
+// Optional lookup-chain trace. Enabled only when VC_I18N_LOG=DEBUG; writes one
+// line per distinct english key showing which canonicalisation level matched
+// (or MISS), so a broken table key is diagnosable without a debugger. Each key
+// is logged once to keep a long game session's log readable. Kept in the
+// engine layer (no Windows headers) to stay portable across MSVC/GCC builds.
+static void TraceLookup(const char* level, const char* english, const char* zh)
+{
+    static const char* dbg = std::getenv("VC_I18N_LOG");
+    if (!dbg || std::strcmp(dbg, "DEBUG") != 0) return;
+    static std::unordered_map<std::string, int> seen;
+    if (english && seen.find(english) != seen.end()) return;
+    if (english) seen[english] = 1;
+    FILE* f = std::fopen("vc_translate_trace.log", "a");
+    if (!f) return;
+    std::fprintf(f, "%s\t[%s]\t->\t[%s]\n", level,
+                 english ? english : "", zh ? zh : "<MISS>");
+    std::fclose(f);
+}
+
 // Bitmap CJK fonts, sorted by cell height. SelectFont() picks the one that
 // fits inside the legacy .FNT cell the game's layout was designed around.
 std::vector<CKFFont> g_fonts;
@@ -60,6 +79,11 @@ const char* kFontFiles[] = {"fnt8.ckf",
 // map is kept empty for call compatibility. English-literal lookups are shared.
 std::unordered_map<int, std::string> g_by_id[2];
 std::unordered_map<std::string, std::string> g_by_text;
+// Last-resort ASCII case-folded view of g_by_text. Kept in a separate map so
+// the exact-match chain in TranslateNs is never altered (zero regression).
+// A fold that maps to more than one distinct translation is disabled by
+// storing an empty value, so a loose hit can never pick the wrong meaning.
+std::unordered_map<std::string, std::string> g_by_text_fold;
 bool g_active = false;
 int g_init_attempts = 0;
 
@@ -492,6 +516,40 @@ std::string FlattenKey(const std::string& in)
     return out;
 }
 
+/*
+**	Last-resort key canonicaliser. Westwood scenario INIs write faction names
+**	in mixed case ("Nod has launched a missile...") while the translation table
+**	was authored with uppercase factions ("NOD has launched a missile...").
+**	Neither NormalizeKey nor FlattenKey folds case, so those entries silently
+**	fell back to English. This form folds ASCII A-Z to a-z and treats '#' as a
+**	paragraph separator too: the scenario parser emits "Infiltration!## Nod
+**	has breached...", where '##' stands for the table's '\r'. Runs of blanks,
+**	line breaks, '@' and '#' collapse to one space on BOTH sides.
+*/
+std::string AsciiFoldKey(const std::string& in)
+{
+    std::string out;
+    out.reserve(in.size());
+    bool pending_space = false;
+    for (size_t i = 0; i < in.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(in[i]);
+        if (c == '\r' || c == '\n' || c == ' ' || c == '\t' || c == '@' || c == '#') {
+            pending_space = true;
+            continue;
+        }
+        if (pending_space && !out.empty()) {
+            out += ' ';
+        }
+        pending_space = false;
+        if (c >= 'A' && c <= 'Z') {
+            out += static_cast<char>(c + ('a' - 'A'));
+        } else {
+            out += static_cast<char>(c);
+        }
+    }
+    return out;
+}
+
 // Vanilla-Conquer specific table: "<numeric TXT_ id>\t中文" for string-table
 // entries, or "<English literal>\t中文" for hard coded strings. '#' comments.
 size_t LoadTsv(const std::string& path,
@@ -538,6 +596,20 @@ size_t LoadTsv(const std::string& path,
             const std::string flattened = FlattenKey(key);
             if (flattened != key && !flattened.empty() && flattened != normalized) {
                 by_text[flattened] = val;
+            }
+            // Build the case-folded fallback index. If two keys fold to the
+            // same form but carry different translations, disable that fold
+            // (empty value) instead of guessing: the exact chain above still
+            // handles both original spellings correctly.
+            const std::string folded = AsciiFoldKey(key);
+            if (!folded.empty()) {
+                std::unordered_map<std::string, std::string>::iterator fit =
+                    g_by_text_fold.find(folded);
+                if (fit == g_by_text_fold.end()) {
+                    g_by_text_fold[folded] = val;
+                } else if (fit->second != val) {
+                    fit->second.clear();
+                }
             }
         }
         ++added;
@@ -693,6 +765,7 @@ bool Init(const std::string& font_path, const std::string& table_path)
     g_by_id[0].clear();
     g_by_id[1].clear();
     g_by_text.clear();
+    g_by_text_fold.clear();
     if (!font_path.empty()) {
         CKFFont font;
         if (!font.Load(font_path)) {
@@ -768,6 +841,7 @@ void Shutdown()
     g_by_id[0].clear();
     g_by_id[1].clear();
     g_by_text.clear();
+    g_by_text_fold.clear();
     ClearSubtitles();
     g_fmvTable.clear();
     g_fmvCurrentMovie.clear();
@@ -985,6 +1059,7 @@ const char* TranslateNs(int ns, int string_id, const char* english)
     if (ns >= 0 && ns < 2 && string_id >= 0) {
         std::unordered_map<int, std::string>::const_iterator it = g_by_id[ns].find(string_id);
         if (it != g_by_id[ns].end()) {
+            TraceLookup("BY_ID", english, it->second.c_str());
             return it->second.c_str();
         }
     }
@@ -993,6 +1068,7 @@ const char* TranslateNs(int ns, int string_id, const char* english)
     if (english && *english) {
         std::unordered_map<std::string, std::string>::const_iterator it = g_by_text.find(english);
         if (it != g_by_text.end()) {
+            TraceLookup("EXACT", english, it->second.c_str());
             return it->second.c_str();
         }
 
@@ -1002,6 +1078,7 @@ const char* TranslateNs(int ns, int string_id, const char* english)
         if (normalized != english) {
             it = g_by_text.find(normalized);
             if (it != g_by_text.end()) {
+                TraceLookup("NORMALIZE", english, it->second.c_str());
                 return it->second.c_str();
             }
         }
@@ -1009,9 +1086,24 @@ const char* TranslateNs(int ns, int string_id, const char* english)
         if (flattened != english) {
             it = g_by_text.find(flattened);
             if (it != g_by_text.end()) {
+                TraceLookup("FLATTEN", english, it->second.c_str());
                 return it->second.c_str();
             }
         }
+
+        // 3b. ASCII case / paragraph-folded last resort. Only reached when
+        // every exact and whitespace-canonical form has missed. Ambiguous
+        // folds were disabled while loading, so a hit here is unambiguous.
+        const std::string folded = AsciiFoldKey(english);
+        if (!folded.empty()) {
+            std::unordered_map<std::string, std::string>::const_iterator fit =
+                g_by_text_fold.find(folded);
+            if (fit != g_by_text_fold.end() && !fit->second.empty()) {
+                TraceLookup("FOLD", english, fit->second.c_str());
+                return fit->second.c_str();
+            }
+        }
+
         bool compressed = false;
         for (const char* p = english; *p; ++p) {
             const unsigned char c = static_cast<unsigned char>(*p);
@@ -1025,9 +1117,20 @@ const char* TranslateNs(int ns, int string_id, const char* english)
             const std::string plain = Undipthong(english);
             it = g_by_text.find(plain);
             if (it != g_by_text.end()) {
+                TraceLookup("UNDIPTHONG", english, it->second.c_str());
                 return it->second.c_str();
             }
+            const std::string plain_folded = AsciiFoldKey(plain);
+            if (!plain_folded.empty()) {
+                std::unordered_map<std::string, std::string>::const_iterator fit =
+                    g_by_text_fold.find(plain_folded);
+                if (fit != g_by_text_fold.end() && !fit->second.empty()) {
+                    TraceLookup("UNDIPTHONG_FOLD", english, fit->second.c_str());
+                    return fit->second.c_str();
+                }
+            }
         }
+        TraceLookup("MISS", english, nullptr);
     }
     return english;
 }
