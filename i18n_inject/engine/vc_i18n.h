@@ -158,6 +158,15 @@ std::u32string TruncateU32(const std::u32string& text, int max_width);
 // string. Used by edit controls for Backspace on multi-byte text.
 size_t PrevCodepoint(const char* utf8, size_t byte_pos);
 
+// Repair a UTF-8 string whose last codepoint was truncated by the game's
+// byte-based clipping (it writes NUL at `bptr--` inside a multibyte sequence).
+// Matches the intact prefix against known translation VALUES and, on a unique
+// hit, returns the full translation. `prefix_bytes` is the count of leading
+// bytes (e.g. the 0x03 check mark + space) to preserve verbatim; it is returned
+// via `out_prefix_len`. Returns nullptr when no unique repair is possible.
+const char* RepairTruncatedTail(const char* text, size_t prefix_bytes,
+                                std::string& out, size_t& out_prefix_len);
+
 // Movie subtitles --------------------------------------------------------
 // .cksub: "% <start%> : <end%>" followed by "> <text>" lines. The range is
 // a percentage of the movie (SUN_I18N draws with CurrentFrame/TotalFrames*100).

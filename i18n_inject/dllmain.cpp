@@ -2438,7 +2438,20 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
         return hook::CallOriginal(g_hookBufferPrint, g_origBufferPrint,
                                   thisptr, string, x, y, fg, bg);
 
-    const char* translated = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, string);
+    // CheckListClass::Draw_Entry emits "\3 <space> <text>" for checked rows
+    // and "  <text>" for unchecked ones. Translate the payload WITHOUT that
+    // two-byte prefix, then put the prefix back. Otherwise a plain TSV key
+    // such as "Tiberium Regrows" (an upstream literal with no TXT_ id) can
+    // never match, because the lookup sees the leading CHECK_CHAR/space.
+    std::string translatedBuf;
+    const char* translated = nullptr;
+    if ((string[0] == 0x03 || string[0] == ' ') && string[1] == ' ') {
+        translatedBuf.assign(string, 2);
+        translatedBuf += vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, string + 2);
+        translated = translatedBuf.c_str();
+    } else {
+        translated = vc_i18n::TranslateNs(vc_i18n::NS_NONE, -1, string);
+    }
 
     // Briefing bodies arrive as ONE long multibyte string through Buffer_Print
     // on builds where IniBrief/Get_TextBlock is not hooked (proven by trace:
@@ -2510,6 +2523,32 @@ static int Hooked_BufferPrint(void* thisptr, const char* string, int x, int y, i
         translated = briefPrepared.c_str();
         Log("brief BP wrapped bytes=%d -> %d avail=%d factor=%d",
             (int)translatedLen, (int)briefPrepared.size(), availPx, ResolutionFactor());
+    }
+
+    // CheckList rows arrive as "\x03 <space> <translation>" and reach us via
+    // Conquer_Clip_Text_Print, which clips with a BYTE-based `bptr--; *bptr=0`.
+    // When the cut lands inside the final UTF-8 codepoint (e.g. 开 = E5 BC 80
+    // truncated to E5 BC), ToU32 paints the stray bytes as two tofu boxes.
+    // This build has NO CharPixelWidth symbol to fix clipping at the source,
+    // so complete the truncated tail from the full translation value here.
+    // Only rows with the CheckList 0x03/' ' prefix are handled; a unique
+    // translation-value match is required, otherwise the string is untouched.
+    std::string tailRepairBuf;
+    {
+        const unsigned char* b = reinterpret_cast<const unsigned char*>(translated);
+        const size_t tlen = std::strlen(translated);
+        size_t prefix = 0;
+        if (tlen >= 2 && (b[0] == 0x03 || b[0] == ' ') && b[1] == ' ')
+            prefix = 2;
+        size_t outPrefix = 0;
+        const char* repaired = vc_i18n::RepairTruncatedTail(
+            translated, prefix, tailRepairBuf, outPrefix);
+        if (repaired) {
+            static int tailRepairLog = 0;
+            if (tailRepairLog++ < 40)
+                Log("TAIL-REPAIR raw=[%s] -> [%s]", translated, repaired);
+            translated = repaired;
+        }
     }
 
     // Plain ASCII stays with the original Westwood blitter (keeps the

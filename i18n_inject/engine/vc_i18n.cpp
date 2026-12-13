@@ -1140,6 +1140,71 @@ const char* Translate(int string_id, const char* english)
     return TranslateNs(NS_TD, string_id, english);
 }
 
+const char* RepairTruncatedTail(const char* text, size_t prefix_bytes,
+                                std::string& out, size_t& out_prefix_len)
+{
+    out_prefix_len = 0;
+    if (!text) return nullptr;
+    const size_t n = std::strlen(text);
+    if (n == 0) return nullptr;
+
+    // 1. Locate a trailing INCOMPLETE UTF-8 sequence: walk back over
+    //    continuation bytes until a lead byte is found, then check whether
+    //    its expected continuation count is present. Anything else means
+    //    the string is intact and needs no repair.
+    size_t tail = n;
+    size_t cont = 0;
+    while (tail > 0) {
+        const unsigned char c = static_cast<unsigned char>(text[tail - 1]);
+        if ((c & 0xC0) == 0x80) { ++cont; --tail; continue; }
+        break;
+    }
+    if (tail == 0) return nullptr;
+    const unsigned char lead = static_cast<unsigned char>(text[tail - 1]);
+    size_t need = 0;
+    if (lead >= 0xC2 && lead <= 0xDF) need = 1;
+    else if (lead >= 0xE0 && lead <= 0xEF) need = 2;
+    else if (lead >= 0xF0 && lead <= 0xF4) need = 3;
+    else return nullptr;                 // ASCII / stray byte: not a truncated tail
+    if (need == 0 || cont >= need) return nullptr;
+    const size_t cut = tail - 1;         // first byte of the truncated codepoint
+
+    if (prefix_bytes > cut) return nullptr;
+    const std::string intact(text + prefix_bytes, cut - prefix_bytes);
+    if (intact.empty()) return nullptr;
+    const std::string partial(text + cut, n - cut);
+
+    // 2. Search the loaded translation VALUES for a unique value that begins
+    //    with the intact body and continues through the partial byte run.
+    //    (CheckList rows arrive as "<0x03><space><translation>" -- the two
+    //     prefix bytes are preserved verbatim and excluded from matching.)
+    std::string found;
+    bool have = false;
+    auto consider = [&](const std::string& v) -> bool {
+        if (v.size() <= intact.size() + partial.size()) return true;
+        if (v.compare(0, intact.size(), intact) != 0) return true;
+        if (v.compare(intact.size(), partial.size(), partial) != 0) return true;
+        if (!have) { found = v; have = true; return true; }
+        return found == v;               // duplicate value is fine, differing = ambiguous
+    };
+    for (std::unordered_map<std::string, std::string>::const_iterator it = g_by_text.begin();
+         it != g_by_text.end(); ++it) {
+        if (!consider(it->second)) return nullptr;
+    }
+    for (int ns = 0; ns < 2; ++ns) {
+        for (std::unordered_map<int, std::string>::const_iterator it = g_by_id[ns].begin();
+             it != g_by_id[ns].end(); ++it) {
+            if (!consider(it->second)) return nullptr;
+        }
+    }
+    if (!have) return nullptr;
+
+    out.assign(text, prefix_bytes);
+    out += found;
+    out_prefix_len = prefix_bytes;
+    return out.c_str();
+}
+
 void SelectFace(int line_height)
 {
     if (g_fonts.empty()) {

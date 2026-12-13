@@ -241,7 +241,7 @@
 238	钢制箱
 239	木箱
 240	旗帜位置
-241	全球防御组织
+241	GDI
 242	NOD
 243	无法加载场景!
 244	加载游戏时出错!
@@ -1531,6 +1531,7 @@ THE STUDIO	工作室
 TIBERIUM HARVESTED BY	泰伯利亚矿采集方
 TIBERIUM OFF	泰伯利亚矿：关
 TIBERIUM ON	泰伯利亚矿：开
+Tiberium Regrows	泰矿再生
 TIDJIKDJA	提吉克贾
 TILE OBJECT	地块物件
 TIME:	时间：
@@ -1682,11 +1683,6 @@ Since we are low on troops, you will have to make use of all available resources
 GDI is attempting to retake Egypt.  Use every available resource in your efforts to stop them.  The populace has once again swayed in support of GDI forces, so show no mercy in dealing with the villagers.	GDI 正试图夺回埃及。动用一切可用资源阻止他们。民众又一次倒向 GDI，所以对村民决不能手软。
 GDI is developing an orbital weapon. Our spies have told us of a large lake near the location of the R&D center. Find the base, and use the sniper to eliminate their scientist.	GDI 正在研发一种轨道武器。我们的间谍得知，研发中心附近有一座大湖。找到基地，用狙击手干掉他们的科学家。
 GDI is developing a new, heavily armored tank. Our spies have located the  GDI R&D base. Use your small strike force to locate and penetrate the center.  Be sure to destroy the tanks in the base and the factory.	GDI 正在研发一种新式重型装甲坦克。我们的间谍已探明 GDI 研发基地的位置。用你的小股突击部队找到并潜入该中心。务必摧毁基地里的坦克和工厂。
-Previous mission objective not complete. Airfield was to be targeted. New objective:  Build up a base and Destroy remaining Nod structures and units. Reinforcements will be provided.	上一任务目标未完成，机场本应被摧毁。新目标：建立基地，摧毁剩余的 Nod 建筑与部队。将提供援军。
-Take out Nod turrets along shore so Gunboats can move in safely on the Nod base. The Nod base must be destroyed. If gunboats can get in, they should be able to destroy the base with no difficulty. Keep an eye out for the new weapon Nod is rumored to be working on.	摧毁沿岸的 Nod 炮塔，让炮艇能安全接近 Nod 基地。Nod 基地必须被摧毁。只要炮艇能进去，摧毁基地应该不成问题。留意 Nod 传闻中正在研制的新武器。
-U.N. funding has been re-established. You now have access to a new aircraft, the Orca. This unit is to be used to scout out the immediate area. Destroy all Nod presence in this region.	联合国经费已恢复。你现在可以使用新型战机奥卡。该单位用于侦察附近区域。消灭该地区所有 Nod 势力。
-Intelligence operative, code-name Delphi, has info on Kane and a new bio-research laboratory.  After landing on the beach here in Corinth move north to make contact with him. Nod will attempt to stop you. You must reach Delphi!	代号德尔斐的情报员掌握着凯恩和一座新生物研究实验室的情报。在科林斯海滩登陆后向北前进，与他接头。Nod 会试图阻拦你。你必须找到德尔斐！
-We have learned the path of evacuating Nod forces. They are moving through this valley. Cut them off so that they can't rejoin the main force. Attack and destroy all the vehicles in the Nod convoy.	我们已查明 Nod 部队的撤离路线，他们正穿过这道山谷。截断他们，不让他们与主力会合。攻击并摧毁 Nod 车队的所有车辆。
 
 # ---- NOD missions 11-13 (continued) ----
 GDI has captured one of our technology centers.  You must recapture the base and recover the stolen information.  Our forces in the area don't have time to find a way across the river, so you will have to control the two forces separately.	GDI 占领了我们的一座科技中心。你必须夺回基地，找回被窃取的情报。你在当地的部队没时间找路渡河，所以你得分别指挥这两支部队。
@@ -1694,34 +1690,23 @@ Somewhere in this area there is a GDI Advanced Communications Center. Inside thi
 Establish your base, then build and defend the Temple of Nod. All GDI forces are to be destroyed. Kane has ordered you to defend the Temple at all costs, even your own life.  Do not allow GDI forces to overrun you.	建立你的基地，然后建造并守卫诺德神殿。消灭所有 GDI 部队。凯恩命令你不惜一切代价、甚至生命守卫神殿。绝不能让 GDI 部队击溃你。
 
 # ---- GDI missions (general.mix real text) ----
-Defend your position, deploy the MCV, then build a sizable force to search out and destroy the Nod base in the area. All Nod units and structures must be either destroyed or captured to complete objective.	守住阵地，展开 MCV，然后建立一支可观的部队，搜索并摧毁该地区的 Nod 基地。必须消灭或占领所有 Nod 单位与建筑才能完成任务。
-
-Build up forces to destroy Nod base. Once all Nod SAM sites are neutralized then air support will be provided to combat obstacles such as turrets. Destroy all units and structures to complete the mission objective.	建立部队摧毁 Nod 基地。先摧毁所有 Nod 防空导弹阵地，之后会提供空中支援，用来对付炮塔等障碍。摧毁所有单位与建筑以完成任务目标。
-
-
-Nod has captured classified GDI property. You must find and retrieve the stolen equipment. It is being transported in a shipping crate. Use the new APC to strategically transport infantry through Nod forces.	Nod 窃取了 GDI 的机密财产。你必须找到并夺回被盗装备，它正被装在一只货箱里运输。利用新型 APC 巧妙地把步兵送过 Nod 防线。
-
-
-Nod is moving to capture and hold a civilian town. Your mission is to reach the town first and hold off invading Nod units until GDI reinforcements can arrive. All invading Nod units must be destroyed.	Nod 正在夺取并控制一座平民城镇。你的任务是抢先抵达该镇，抵挡入侵的 Nod 部队，直到 GDI 援军抵达。所有入侵的 Nod 部队都必须被消灭。
-
-A GDI field base is under attack. They have fended off one attack but will not survive another. Move to the base, repair the structures and then launch a strike force to destroy the Nod base in the area. Destroy all Nod units and structures.	一座 GDI 野战基地正遭受攻击。他们已击退一次进攻，但撑不过下一次。前往该基地修复建筑，然后派出突击部队摧毁该地区的 Nod 基地。消灭所有 Nod 单位与建筑。
 
 
 
 
-Use a GDI Commando to infiltrate the Nod base. **** ** destroy the ******** so that the base is incapacitated. Get in, hit it, and get the **** out.	用 GDI 特种兵潜入 Nod 基地。**** ** 摧毁 ********，使基地瘫痪。进去、干掉它，然后 **** 撤出来。
-
-U.N. Sanction has cut funding to the Global Defense Initiative. Field Units are helpless. Use the repair facility to keep your units in the field long enough to destroy the Nod base in this region. All Nod units and structures must be destroyed.	联合国制裁切断了全球防御组织的经费。野战部队陷入困境。利用维修设施让部队在战场上坚持足够久，以摧毁该地区的 Nod 基地。所有 Nod 单位与建筑都必须被摧毁。
-
-Dr. Moebius is establishing a Hospital to treat the civilians in the region who are falling ill due to exposure to Tiberium.  Protect Moebius and the civilians. Eliminate Nod presence in the area.	莫比乌斯博士正在建立一所医院，救治该地区因接触泰伯利亚而生病的平民。保护莫比乌斯和平民，清除该地区的 Nod 势力。
-
-A GDI base is under siege in this region. Dr. Moebius is trapped in the base. Move in, grab Moebius, and then a transport helicopter will be sent to you. Get Moebius into the transport. Make sure that there are no SAM sites in the area or else the transports will be useless.	该地区一座 GDI 基地被围困，莫比乌斯博士被困在基地内。冲进去救出莫比乌斯，随后会有一架运输直升机来接你。把莫比乌斯送上运输机。务必确保该地区没有防空导弹阵地，否则运输机将毫无用处。
 
 
-Delphi's info decoded and Kane has been found. He is overseeing experiments at a Bio-research facility in this area. Destroy facility while we have him cornered. Build an Advanced Communications center to access the new Ion Cannon. It will greatly assist you in your objective.	德尔斐的情报已破译，凯恩的下落已确定。他正在该地区一座生物研究设施里监督实验。趁我们把他逼入绝境，摧毁该设施。建造高级通讯中心以使用新型离子炮，它将极大地帮助你完成任务。
 
 
-The Temple of Nod has been located. We are sure Kane is there. Destroy him, the temple, and any other remnant of Nod that exists there. Nod has been rumored to have completed its own nuclear device so it's do or die time. Let's do it!	Nod 的神殿已找到，我们确信凯恩就在那里。摧毁他、神殿以及那里残存的一切 Nod 势力。有传闻称 Nod 已完成自己的核装置，生死在此一搏。干吧！
+
+
+
+
+
+
+
+
+
 
 
 

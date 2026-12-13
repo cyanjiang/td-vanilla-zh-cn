@@ -12,6 +12,7 @@ verify_reload_out2.txt
 
 # 构建缓存
 build/
+build_fmt/
 *.obj
 *.res
 
